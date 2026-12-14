@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Try HoloHand on any site</title>
+  <meta name="description" content="Drag the HoloHand bookmarklet to your bookmarks bar and control any website with your hands." />
+  <meta property="og:image" content="/holohand/og.png" />
+  <link rel="icon" href="/holohand/favicon.svg" type="image/svg+xml" />
+  <script type="module" crossorigin src="/holohand/assets/try-By6vTLyS.js"></script>
+  <link rel="modulepreload" crossorigin href="/holohand/assets/src-XZOJmti1.js">
+  <link rel="stylesheet" crossorigin href="/holohand/assets/src-BOz87UJy.css">
+  <link rel="stylesheet" crossorigin href="/holohand/assets/try-B430Y4To.css">
+</head>
+<body class="try">
+  <header class="bar">
+    <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><linearGradient id="foil" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#8ff5e1" /><stop offset=".35" stop-color="#9db2ff" /><stop offset=".7" stop-color="#e59cff" /><stop offset="1" stop-color="#ffc9a3" /></linearGradient></defs></svg>
+    <a class="mark" href="/holohand/"><svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="12.5" /><circle cx="16" cy="16" r="4.5" class="f" /><path d="M16 1.5v5M16 25.5v5M1.5 16h5M25.5 16h5" /></svg><span>HoloHand</span></a>
+    <div class="actions"><a class="ghost" href="/holohand/">Back to the demo</a></div>
+  </header>
+  <main class="try-main">
+    <h1>Use your hands on any site.</h1>
+    <p class="lede">Three ways in, from zero effort to zero install. Everything runs in your browser; your camera feed never leaves the tab.</p>
+
+    <section class="way" aria-labelledby="w1">
+      <span class="step">1</span>
+      <h2 id="w1">Try a sample page right here</h2>
+      <p>These pages know nothing about HoloHand. It drives them with ordinary clicks, scrolls and key presses.</p>
+      <div class="row">
+        <button class="chip" data-sample="sandbox/article.html">Long article</button>
+        <button class="chip" data-sample="sandbox/gallery.html">Photo carousel</button>
+        <button class="primary small" id="hands">Turn on hand control</button>
+      </div>
+    </section>
+
+    <section class="way" aria-labelledby="w2">
+      <span class="step">2</span>
+      <h2 id="w2">Drag the bookmarklet to your bookmarks bar</h2>
+      <p>Then open any website and click it. Click it again to pause.</p>
+      <div class="row"><a class="bookmarklet" id="bookmarklet" href="#">HoloHand</a><span class="hint">Drag me up to the bookmarks bar</span></div>
+    </section>
+
+    <section class="way" aria-labelledby="w3">
+      <span class="step">3</span>
+      <h2 id="w3">Paste a URL</h2>
+      <p>Browsers don't let one page control another site inside a frame, so we open it in a new tab. Click your HoloHand bookmark there.</p>
+      <form class="row" id="url-form">
+        <label class="sr" for="url">Website address</label>
+        <input id="url" type="url" placeholder="https://en.wikipedia.org/wiki/Hologram" required />
+        <button class="chip" type="submit">Open it</button>
+      </form>
+      <p class="note">A few sites block outside scripts with a Content Security Policy. On those, the bookmarklet tells you it can't run.</p>
+    </section>
+
+    <section class="way" aria-labelledby="w4">
+      <span class="step">4</span>
+      <h2 id="w4">Own the site? Add one line</h2>
+      <pre><code id="snippet"></code></pre>
+      <button class="chip" id="copy">Copy snippet</button>
+    </section>
+  </main>
+  <section class="sandbox" id="sandbox" hidden>
+    <div class="sandbox-bar"><span id="sandbox-title">Sample page</span><button class="chip" id="close">Close</button></div>
+    <iframe id="frame" title="Sample page controlled by HoloHand"></iframe>
+  </section>
+</body>
+</html>

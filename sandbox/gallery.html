@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Carousel sample</title>
+<style>html,body{color:#f2f2f2;background:#111318;height:100%;margin:0;font:16px system-ui,-apple-system,BlinkMacSystemFont,Segoe UI,Roboto,Noto Sans,Ubuntu,Cantarell,Helvetica Neue,sans-serif;overflow:hidden}.wrap{box-sizing:border-box;grid-template-rows:1fr auto;gap:16px;height:100%;padding:24px;display:grid}.track{border-radius:18px;position:relative;overflow:hidden}.slides{height:100%;transition:transform .5s cubic-bezier(.2,.8,.2,1);display:flex}.slide{box-sizing:border-box;transform-origin:50%;flex:0 0 100%;place-items:end start;padding:32px;font:700 40px/1.1 system-ui,-apple-system,BlinkMacSystemFont,Segoe UI,Roboto,Noto Sans,Ubuntu,Cantarell,Helvetica Neue,sans-serif;transition:transform .2s;display:grid}nav{justify-content:center;gap:10px;display:flex}nav button{color:#fff;cursor:pointer;background:#1d2027;border:1px solid #555;border-radius:50%;width:44px;height:44px;font-size:20px}.dots{align-items:center;gap:8px;display:flex}.dots i{background:#555;border-radius:50%;width:9px;height:9px}.dots i.on{background:#fff}</style></head>
+<body><div class="wrap">
+  <div class="track"><div class="slides" id="slides">
+    <div class="slide" style="background:linear-gradient(135deg,#0f3d5c,#4fd1c5)">Tide pools</div>
+    <div class="slide" style="background:linear-gradient(135deg,#4a1d5c,#f687b3)">Night market</div>
+    <div class="slide" style="background:linear-gradient(135deg,#5c3d0f,#f6ad55)">Desert road</div>
+    <div class="slide" style="background:linear-gradient(135deg,#1d3d1d,#9ae6b4)">Fern valley</div>
+    <div class="slide" style="background:linear-gradient(135deg,#1a1d4a,#90cdf4)">Blue hour</div>
+  </div></div>
+  <nav><button id="prev" aria-label="Previous">‹</button><div class="dots" id="dots"></div><button id="next" aria-label="Next">›</button></nav>
+</div>
+<script>
+  // A plain carousel: arrow keys, buttons, and ctrl+wheel zoom. No HoloHand code here.
+  let i = 0, zoom = 1; const n = 5, slides = document.getElementById('slides'), dots = document.getElementById('dots');
+  for (let k = 0; k < n; k++) dots.appendChild(document.createElement('i'));
+  const go = (k) => { i = (k + n) % n; slides.style.transform = `translateX(${-i * 100}%)`; [...dots.children].forEach((d, j) => d.classList.toggle('on', j === i)); };
+  document.getElementById('prev').onclick = () => go(i - 1);
+  document.getElementById('next').onclick = () => go(i + 1);
+  addEventListener('keydown', (e) => { if (e.key === 'ArrowRight') go(i + 1); if (e.key === 'ArrowLeft') go(i - 1); });
+  addEventListener('wheel', (e) => { if (!e.ctrlKey) return; e.preventDefault(); zoom = Math.min(2.5, Math.max(1, zoom * Math.exp(-e.deltaY / 300))); slides.children[i].style.transform = `scale(${zoom})`; }, { passive: false });
+  go(0);
+</script></body></html>
