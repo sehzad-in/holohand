@@ -24,28 +24,31 @@ def wordmark(fill):
             f'<title>HoloHand</title><path d="{WD}" fill="{fill}"/></svg>')
 
 def lockup(mark_variant, text_fill, stacked=False, uid='hl'):
-    """Mark sized to 1.5x the ascender height; gap = 0.42x ascender. All in font units."""
+    """Mark's loop (not the dot) is optically centred on the x-height; loop height = 2x the ascender."""
+    from brand import SHAPE
     asc = BY1 - BY0
-    mx0, my0, mx1, my1 = bbox()
-    ms = (asc * 1.85) / (my1 - my0)
+    mx0, my0, mx1, my1 = bbox()                    # with dot
+    lx0, ly0, lx1, ly1 = SHAPE.bounds              # loop only
+    ms = (asc * (2.0 if not stacked else 3.4)) / (ly1 - ly0)
     mw, mh = (mx1 - mx0) * ms, (my1 - my0) * ms
     g = mark_group(mark_variant, uid)
+    tw = BX1 - BX0
     if not stacked:
-        gap = asc * 0.5
-        tw = BX1 - BX0
-        W, H = mw + gap + tw, mh
-        mark = f'<g transform="translate(0 0) scale({ms:.4f}) translate({-mx0:.3f} {-my0:.3f})">{g}</g>'
-        # text: vertically centred on the mark's loop (optical: slightly below centre because the dot rides high)
-        ty = mh / 2 + asc / 2 + mh * 0.04
-        text = f'<g transform="translate({mw + gap - BX0:.1f} {ty - BY1:.1f})"><path d="{WD}" fill="{text_fill}"/></g>'
+        gap = asc * 0.46
+        loop_cy = ((ly0 + ly1) / 2 - my0) * ms       # loop centre, measured from the mark's top
+        xh_cy = -XH / 2                               # x-height centre (baseline at y=0, y down)
+        # place text so its x-height centre sits on the loop centre
+        ty = loop_cy - xh_cy
+        top = min(0, ty + BY0); bot = max(mh, ty + BY1)
+        W, H = mw + gap + tw, bot - top
+        mark = f'<g transform="translate(0 {-top:.1f}) scale({ms:.4f}) translate({-mx0:.3f} {-my0:.3f})">{g}</g>'
+        text = f'<g transform="translate({mw + gap - BX0:.1f} {ty - top:.1f})"><path d="{WD}" fill="{text_fill}"/></g>'
     else:
-        ms *= 1.6; mw, mh = (mx1 - mx0) * ms, (my1 - my0) * ms
-        gap = asc * 0.7
-        tw = BX1 - BX0
+        gap = asc * 0.75
         W, H = max(mw, tw), mh + gap + asc
         mark = f'<g transform="translate({(W - mw) / 2:.1f} 0) scale({ms:.4f}) translate({-mx0:.3f} {-my0:.3f})">{g}</g>'
         text = f'<g transform="translate({(W - tw) / 2 - BX0:.1f} {mh + gap - BY0:.1f})"><path d="{WD}" fill="{text_fill}"/></g>'
-    p = asc * 0.25
+    p = asc * 0.3
     return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="{-p:.0f} {-p:.0f} {W + 2*p:.0f} {H + 2*p:.0f}">'
             f'<title>HoloHand</title>{mark}{text}</svg>')
 
@@ -54,7 +57,7 @@ def app_icon(small=False, uid='ai'):
     """Ink tile with a violet glow and the foil mark. Small sizes drop the glow and enlarge the mark."""
     x0, y0, x1, y1 = bbox()
     cx, cy, s = (x0 + x1) / 2, (y0 + y1) / 2, max(x1 - x0, y1 - y0)
-    frac = 0.8 if small else 0.62
+    frac = 0.82 if small else 0.64
     k = 100 * frac / s
     tr = f'translate(50 50) scale({k:.4f}) translate({-cx:.3f} {-cy:.3f})'
     g = mark_group('foil', uid)

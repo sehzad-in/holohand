@@ -48,6 +48,8 @@ def art(uid, skel=True, scale_view=(-75, -45, 215, 170)):
 <g filter="url(#{uid}-bloom)" opacity=".75">{gb}</g>
 <g filter="url(#{uid}-glow)" opacity=".7">{gc}</g>
 <g>{g}</g>
+<circle cx="{dx:.2f}" cy="{dy:.2f}" r="11" fill="none" stroke="#fff" stroke-opacity=".22" stroke-width=".45"/>
+<circle cx="{dx:.2f}" cy="{dy:.2f}" r="17.5" fill="none" stroke="#fff" stroke-opacity=".09" stroke-width=".4"/>
 <circle cx="{dx:.2f}" cy="{dy:.2f}" r="22" fill="url(#{uid}-spark)"/>
 <rect x="{dx - 40:.2f}" y="{dy - 0.35:.2f}" width="80" height="0.7" fill="url(#{uid}-flare)"/>
 <circle cx="{dx:.2f}" cy="{dy:.2f}" r="4.9" fill="#fff"/>
@@ -60,13 +62,13 @@ CSS = f'''
 html, body {{ width: 100%; height: 100%; overflow: hidden; background: {INK}; color: {PEARL}; -webkit-font-smoothing: antialiased; }}
 .frame {{ position: relative; width: 100vw; height: 100vh; overflow: hidden; background: {INK}; }}
 .aurora {{ position: absolute; inset: 0; pointer-events: none; }}
-.aurora i {{ position: absolute; border-radius: 50%; filter: blur(calc(var(--u) * 9)); }}
+.aurora i {{ position: absolute; border-radius: 50%; background: radial-gradient(closest-side, var(--c), transparent) !important; }}
 .grain {{ position: absolute; inset: 0; opacity: .085; mix-blend-mode: screen; pointer-events: none; }}
 .art {{ position: absolute; }}
 .copy {{ position: absolute; }}
 .wm {{ display: block; }}
 h1 {{ font: 300 calc(var(--u) * var(--h1, 7)) / 1.02 'Unbounded'; letter-spacing: -0.035em; color: {PEARL}; }}
-p.sub {{ font: 400 calc(var(--u) * var(--p, 1.9)) / 1.45 'Hanken'; color: #c9c3da; max-width: 30ch; }}
+p.sub {{ font: 400 calc(var(--u) * var(--p, 1.9)) / 1.45 'Hanken'; color: #c9c3da; max-width: 34ch; }}
 '''
 
 GRAIN_JS = '''
@@ -100,11 +102,11 @@ def page(layout, w, h, headline=None, sub=None, show_wm=True, skel=True):
         h1 = 6.2; ps = 2.1; wmh = 3.2 * u; sb = None
         blobs = [(0.45, 0.5, 0.3, '#6d5dfc', .32), (0.55, 0.62, 0.2, '#e59cff', .14), (0.4, 0.35, 0.18, '#8ff5e1', .10)]
     else:  # tall: story / portrait / square
-        artpos = f'left:{0.0*w:.0f}px; top:{0.0*h if h > w*1.5 else -0.03*h:.0f}px; width:{1.08*w:.0f}px; height:{0.58*h if h > w * 1.5 else 0.56*h:.0f}px;'
+        artpos = f'left:{0.02*w:.0f}px; top:{0.02*h if h > w*1.5 else -0.05*h:.0f}px; width:{1.04*w:.0f}px; height:{0.52*h if h > w * 1.5 else 0.53*h:.0f}px;'
         copy = f'left:{0.09*w:.0f}px; right:{0.09*w:.0f}px; bottom:{0.08*h if h > w*1.5 else 0.07*h:.0f}px;'
         h1 = 9.4 if h > w * 1.5 else 9.2; ps = 3.6 if h > w*1.5 else 3.2; wmh = 6 * u
         blobs = [(0.55, 0.3, 0.9, '#6d5dfc', .32), (0.8, 0.45, 0.6, '#e59cff', .14), (0.3, 0.12, 0.5, '#8ff5e1', .09), (0.2, 0.9, 0.8, '#3b2a7a', .22)]
-    bl = ''.join(f'<i style="left:{x*w - r*w/2:.0f}px; top:{y*h - r*w/2:.0f}px; width:{r*w:.0f}px; height:{r*w:.0f}px; background:{c}; opacity:{o}"></i>' for x, y, r, c, o in blobs)
+    bl = ''.join(f'<i style="left:{x*w - r*w/2:.0f}px; top:{y*h - r*w/2:.0f}px; width:{r*w:.0f}px; height:{r*w:.0f}px; --c:{c}; background:{c}; opacity:{o*1.7:.2f}"></i>' for x, y, r, c, o in blobs)
     wm = f'<div style="margin-bottom:{4.2*u:.0f}px">{wordmark_svg(height=f"{wmh:.0f}")}</div>' if show_wm else ''
     subh = f'<p class="sub" style="margin-top:{2.6*u:.0f}px">{sb}</p>' if sb else ''
     return f'''<!doctype html><html><head><meta charset="utf-8"><style>{CSS}</style></head>
