@@ -11,6 +11,7 @@ All notable changes to this project are documented here. The format follows [Kee
 - Less lag: `performance: 'auto'` starts at full camera rate, low mode no longer caps detection at 15 fps, a clearly closed pinch skips the debounce, and the cursor leads its target between camera frames.
 - Easier edges: a smaller active zone, 10% overscan, and the zone can slide further when you push past an edge.
 - Demo: Sensitivity slider, Light graphics switch (turns on by itself when tracking is slow), and a Tuning panel with live per-finger readings (also `?debug`).
+- Opening a fist no longer fires a right click or click: no pinch can start within 450 ms of a fist (found in the second real-hand test).
 - Script-tag size budget raised from 30 KB to 32 KB.
 
 ### Added

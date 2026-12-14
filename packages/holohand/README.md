@@ -48,6 +48,6 @@ const sfx = attachSounds(HoloHand, { volume: 0.6 }); // call from a click; sfx.s
 
 Synthesized at runtime with Web Audio (no audio files). Script tag: load `dist/holohand-sounds.js` after `holohand.js`, then call `HoloHand.sounds()`.
 
-31.6 KB minified, zero runtime dependencies. Hand tracking by [MediaPipe](https://ai.google.dev/edge/mediapipe/solutions/vision/hand_landmarker), lazy-loaded; self-host it with `assetsBase`.
+31.9 KB minified, zero runtime dependencies. Hand tracking by [MediaPipe](https://ai.google.dev/edge/mediapipe/solutions/vision/hand_landmarker), lazy-loaded; self-host it with `assetsBase`.
 
 MIT © Sehzad

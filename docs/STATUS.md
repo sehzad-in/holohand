@@ -32,7 +32,7 @@ _Last updated 14 December 2026. Version 0.1.0, not yet released._
 - **Vitest: 22 / 22 passed.** One-Euro filter (4), feature extraction (5), gesture engine (13). The engine tests replay real MediaPipe landmark recordings for each gesture, plus noise, hysteresis, debounce, dropouts, mirroring and feature toggles.
 - **Playwright: 15 / 15 passed** in 44 s. Every camera test runs real MediaPipe in Chromium, fed by a procedurally rendered 3D hand through `--use-file-for-fake-video-capture`.
 - **Typecheck:** clean for the library and the demo.
-- **Size:** `holohand.js` 31.6 KB minified, 12.6 KB gzip, 11.3 KB brotli. Budget is 32 KB (raised from 30 KB for per-finger gestures).
+- **Size:** `holohand.js` 31.9 KB minified, 12.7 KB gzip, 11.5 KB brotli. Budget is 32 KB (raised from 30 KB for per-finger gestures).
 
 Commands:
 

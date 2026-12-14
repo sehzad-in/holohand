@@ -1,3 +1,4 @@
+import { GestureEngine } from '../src/engine';
 import { describe, expect, it } from 'vitest';
 import { load, replay } from './helpers';
 
@@ -58,5 +59,23 @@ describe('flicks the tracker cannot follow', () => {
     const r = replay(fx, 1, {}, (h, t) => (t - 1000 > 1000 && t - 1000 < 1400 ? [] : h));
     expect(r.count('handlost')).toBe(1);
     expect(r.count('swipe')).toBe(1);
+  });
+});
+
+describe('opening a fist', () => {
+  it('sweeping the middle finger past the thumb while opening a fist is not a right click', () => {
+    const fist = load('fist').frames.find((f) => f.t > 1500)!.hands;
+    const mid = load('right-click').frames.find((f) => f.t > 2100)!.hands;
+    const relax = load('right-click').frames.find((f) => f.t > 500)!.hands;
+    const e = new GestureEngine({ aspect: 4 / 3 });
+    const types: string[] = [];
+    let t = 1000;
+    const run = (h: typeof fist, n: number) => { for (let i = 0; i < n; i++) types.push(...e.update(h, (t += 33)).map((ev) => ev.type)); };
+    run(relax, 10); run(fist, 15); run(mid, 4); run(relax, 10);
+    expect(types).not.toContain('rightclick');
+    expect(types).not.toContain('pinchstart');
+    // A deliberate right click after the hand has settled still works.
+    run(mid, 8); run(relax, 6);
+    expect(types).toContain('rightclick');
   });
 });
