@@ -249,7 +249,8 @@ export class DesktopMapper {
 /** Settings → GestureEngine options. Works with both the current engine and the finger-aware one. */
 export function engineOptions(s: Settings, supported: Record<string, unknown>): Record<string, unknown> {
   const o: Record<string, unknown> = {
-    smoothing: { minCutoff: 1.4 * Math.pow(0.78, s.smoothing - 5), beta: 8 },
+    // Calmer than the web lib: a desktop cursor should glide, not twitch. Steadiness 5 ≈ minCutoff 0.9.
+    smoothing: { minCutoff: 0.9 * Math.pow(0.8, s.smoothing - 5), beta: 4 },
     // Scroll (fist) and flick are detected by the desktop app itself; two-hand zoom is replaced by pinky zoom.
     swipe: false,
     palmScroll: false,

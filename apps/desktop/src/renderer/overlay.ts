@@ -46,25 +46,38 @@ const cur = { x: 0.5, y: 0.5, tx: 0.5, ty: 0.5, vx: 0, vy: 0, t: 0, visible: fal
 const ripples: { x: number; y: number; t: number; color: string }[] = [];
 const FINGER_COLOR: Record<string, string> = { index: '#8ff5e1', middle: '#ffc27a', pinky: '#ff8fd8' };
 
+// The glow lives in a small canvas that follows the cursor (not a full-screen canvas): a few hundred KB instead of
+// tens of MB of GPU memory on a 4K screen, and nothing is drawn at all while there's no hand.
+const HALO = 128;
 function resize() {
   const dpr = devicePixelRatio || 1;
-  canvas.width = Math.round(innerWidth * dpr);
-  canvas.height = Math.round(innerHeight * dpr);
+  canvas.width = Math.round(HALO * dpr);
+  canvas.height = Math.round(HALO * dpr);
+  canvas.style.width = canvas.style.height = HALO + 'px';
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 }
 addEventListener('resize', resize);
 resize();
+let haloIdle = true;
 
 function drawHalo(now: number) {
-  ctx.clearRect(0, 0, innerWidth, innerHeight);
   const show = settings?.halo && settings.enabled && cur.visible;
   cur.alpha += ((show ? 1 : 0) - cur.alpha) * 0.2;
+  if (cur.alpha < 0.02 && !ripples.length) {
+    if (!haloIdle) { ctx.clearRect(0, 0, HALO, HALO); canvas.style.display = 'none'; haloIdle = true; }
+    return;
+  }
+  if (haloIdle) { canvas.style.display = ''; haloIdle = false; }
   const W = innerWidth, H = innerHeight;
+  // Canvas is centred on the cursor; everything below is drawn relative to that centre.
+  const cx = cur.x * W, cy = cur.y * H;
+  canvas.style.transform = `translate(${Math.round(cx - HALO / 2)}px, ${Math.round(cy - HALO / 2)}px)`;
+  ctx.clearRect(0, 0, HALO, HALO);
   for (let i = ripples.length - 1; i >= 0; i--) {
     const r = ripples[i], k = (now - r.t) / 450;
     if (k >= 1) { ripples.splice(i, 1); continue; }
     ctx.beginPath();
-    ctx.arc(r.x * W, r.y * H, 14 + k * 34, 0, Math.PI * 2);
+    ctx.arc(r.x * W - cx + HALO / 2, r.y * H - cy + HALO / 2, 14 + k * 34, 0, Math.PI * 2);
     ctx.strokeStyle = r.color;
     ctx.globalAlpha = (1 - k) * 0.9;
     ctx.lineWidth = 2.5;
@@ -73,7 +86,7 @@ function drawHalo(now: number) {
   if (cur.alpha < 0.02) { ctx.globalAlpha = 1; return; }
   const s = engine?.state as unknown as { pinch: number; fingers?: number[]; scrolling: boolean; dragging: boolean; pose: string };
   const fingers = s?.fingers || [s?.pinch || 0, 0, 0, 0];
-  const x = cur.x * W, y = cur.y * H;
+  const x = HALO / 2, y = HALO / 2;
   const thr = (engine?.state as unknown as { threshold?: number })?.threshold ?? (settings?.pinchAt ?? 85) / 100;
   // Strongest finger decides colour + progress ring.
   const names = ['index', 'middle', 'ring', 'pinky'];
@@ -144,11 +157,11 @@ function animate(now: number) {
   const dt = Math.min(64, now - lastAnim);
   lastAnim = now;
   if (settings?.enabled && cur.visible) {
-    // ~25 ms time constant: hides the camera's 30 fps stepping without adding noticeable lag.
-    const k = 1 - Math.exp(-dt / 25);
+    // ~45 ms time constant: a smooth glide that hides the camera's 30 fps stepping.
+    const k = 1 - Math.exp(-dt / 45);
     // Lead the target by up to 40 ms along its velocity (not while pinching, so clicks land where aimed).
     const st = engine?.state as unknown as { pinching?: boolean; scrolling?: boolean } | undefined;
-    const lead = st?.pinching || mapper?.fist.active ? 0 : Math.min(40, Math.max(0, now - cur.t));
+    const lead = st?.pinching || mapper?.fist.active ? 0 : Math.min(16, Math.max(0, now - cur.t));
     const tx = Math.min(1, Math.max(0, cur.tx + cur.vx * lead)), ty = Math.min(1, Math.max(0, cur.ty + cur.vy * lead));
     cur.x += (tx - cur.x) * k;
     cur.y += (ty - cur.y) * k;

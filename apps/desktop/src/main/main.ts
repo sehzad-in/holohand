@@ -42,7 +42,6 @@ let router: InputRouter;
 let overlay: BrowserWindow | null = null;
 let panel: BrowserWindow | null = null;
 let tray: Tray | null = null;
-let quitting = false;
 
 const icon = (name: string) => nativeImage.createFromPath(path.join(RES, 'assets', name));
 
@@ -119,11 +118,7 @@ function createPanel(show = true) {
   });
   load(panel, 'panel.html');
   if (show) panel.once('ready-to-show', () => panel?.show());
-  panel.on('close', (e) => {
-    if (quitting) return;
-    e.preventDefault();
-    panel?.hide();
-  });
+  // Closing the panel destroys it (frees its renderer, ~100 MB); hand control keeps running in the overlay + tray.
   panel.on('closed', () => (panel = null));
   panel.webContents.setWindowOpenHandler(({ url }) => {
     if (/^https:\/\//.test(url)) shell.openExternal(url);
@@ -158,7 +153,7 @@ function refreshTray() {
     { type: 'separator' },
     { label: 'Start with Windows', type: 'checkbox', checked: store.data.launchAtLogin, visible: process.platform !== 'linux', click: (i) => apply({ launchAtLogin: i.checked }) },
     { type: 'separator' },
-    { label: 'Quit HoloHand', click: () => { quitting = true; app.quit(); } },
+    { label: 'Quit HoloHand', click: () => { app.quit(); } },
   ]));
 }
 
@@ -210,11 +205,10 @@ app.whenReady().then(async () => {
   screen.on('display-metrics-changed', placeOverlay);
 
   const hidden = process.argv.includes('--hidden') && store.data.onboarded;
-  createPanel(!hidden || DEV);
+  if (!hidden || DEV) createPanel(true);
 });
 
 app.on('before-quit', () => {
-  quitting = true;
   router?.releaseAll();
   store?.flush();
 });
