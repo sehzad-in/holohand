@@ -33,7 +33,7 @@ canvas.t{position:fixed;inset:0;width:100%;height:100%}
 .pv video{transform:scaleX(-1);opacity:.55;filter:saturate(.6) contrast(1.1)}
 .pv.min{transform:scale(.3);transform-origin:bottom right;opacity:.6}
 .pv.hide{display:none}
-.st{position:absolute;left:8px;bottom:7px;font-size:10px;letter-spacing:.08em;text-transform:uppercase;padding:2px 7px;border-radius:99px;background:rgba(5,11,20,.7);color:var(--hh)}
+.st i{font-style:normal}.st{position:absolute;left:8px;bottom:7px;font-size:10px;letter-spacing:.08em;text-transform:uppercase;padding:2px 7px;border-radius:99px;background:rgba(5,11,20,.7);color:var(--hh)}
 .tg{position:absolute;right:6px;top:6px;width:22px;height:22px;border-radius:50%;border:0;background:rgba(5,11,20,.7);color:#fff;cursor:pointer;font:inherit;line-height:1}
 .ts,.co{position:fixed;left:50%;transform:translate(-50%,0);padding:10px 16px;border-radius:99px;background:rgba(6,14,26,.82);border:1px solid rgba(94,242,255,.3);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);box-shadow:0 0 30px rgba(94,242,255,.15);white-space:nowrap;transition:opacity .35s,transform .35s;opacity:0}
 .ts{top:var(--hh-toast-top,18px)}.co{bottom:var(--hh-coach-bottom,24px);font-size:15px}
@@ -83,6 +83,7 @@ export class Overlay {
   private pv: HTMLElement;
   private sk: HTMLCanvasElement;
   private st: HTMLElement;
+  private fp: HTMLElement;
   private ts: HTMLElement;
   private co: HTMLElement;
   private tr: HTMLCanvasElement | null = null;
@@ -107,7 +108,9 @@ export class Overlay {
     this.sk = h('canvas', '', this.pv) as HTMLCanvasElement;
     this.sk.width = 368;
     this.sk.height = 276;
-    this.st = h('b', 'st', this.pv, '● on-device');
+    const sb = h('b', 'st', this.pv);
+    this.st = h('span', '', sb, '● on-device');
+    this.fp = h('i', 'fps', sb);
     const tg = h('button', 'tg', this.pv, '–') as HTMLButtonElement;
     tg.setAttribute('aria-label', 'Minimise camera preview');
     tg.onclick = () => this.pv.classList.toggle('min');
@@ -193,7 +196,8 @@ export class Overlay {
       g.fillStyle = '#fff';
       for (const p of P) { g.beginPath(); g.arc(p[0], p[1], 3.2, 0, 7); g.fill(); }
     }
-    this.st.textContent = `● on-device · ${label}${fps ? ` · ${Math.round(fps)} fps` : ''}`;
+    this.st.textContent = `● on-device · ${label}`;
+    this.fp.textContent = fps ? ` · ${Math.round(fps)} fps` : '';
   }
 
   toast(msg: string, ms = 3200) {

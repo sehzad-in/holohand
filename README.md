@@ -6,7 +6,7 @@
 One script tag. Runs entirely in your browser. Your camera feed never leaves your device.
 
 [![MIT license](https://img.shields.io/badge/license-MIT-5ef2ff?style=flat-square)](LICENSE)
-[![Size](https://img.shields.io/badge/min-28.8%20KB-5ef2ff?style=flat-square)](#performance)
+[![Size](https://img.shields.io/badge/min-28.9%20KB-5ef2ff?style=flat-square)](#performance)
 [![Dependencies](https://img.shields.io/badge/runtime%20deps-0-5ef2ff?style=flat-square)](packages/holohand/package.json)
 [![Privacy](https://img.shields.io/badge/privacy-100%25%20on--device-b98cff?style=flat-square)](#privacy)
 [![Tests](https://img.shields.io/badge/tests-Vitest%20%2B%20Playwright-b98cff?style=flat-square)](#how-its-tested)
@@ -111,8 +111,8 @@ Full reference: [docs/API.md](docs/API.md).
 
 ## Performance
 
-- **28.8 KB** minified / **11.5 KB** gzip for the script-tag build, with zero runtime dependencies.
-- MediaPipe runs on the GPU delegate with automatic CPU fallback. Expect 30+ fps on a mid-range laptop.
+- **28.9 KB** minified / **11.6 KB** gzip for the script-tag build, with zero runtime dependencies.
+- MediaPipe runs on the GPU delegate with automatic CPU fallback. Targets 30+ fps on a laptop with a GPU.
 - `performance: 'auto'` drops to 480×360 at 15 fps if the machine struggles; set `'low'` yourself for older hardware.
 - Tracking pauses when the tab is hidden.
 

@@ -14,6 +14,8 @@ import { startRecording, download, type Recording } from './recorder';
 
 const $ = <T extends HTMLElement = HTMLElement>(s: string) => document.querySelector(s) as T;
 const params = new URLSearchParams(location.search);
+// ?media hides frame-rate readouts in marketing captures recorded on a software-rendered headless browser.
+const MEDIA = params.has('media');
 const stage = new Stage($<HTMLCanvasElement>('#stage'));
 const scenes = [...document.querySelectorAll<HTMLElement>('.scene')];
 const tabs = [...document.querySelectorAll<HTMLButtonElement>('.scenes button')];
@@ -105,7 +107,7 @@ for (const k of Object.keys(LIT)) HoloHand.on(k, () => light(LIT[k]));
 HoloHand.on('pinchstart', () => light(0));
 setInterval(() => {
   const s = HoloHand.getState() as { status: string; fps?: number; hands?: number; delegate?: string };
-  tFps.textContent = s.status === 'running' ? `${s.fps} fps on ${s.delegate}` : s.status;
+  tFps.textContent = s.status !== 'running' ? s.status : MEDIA ? 'live, on-device' : `${s.fps} fps on ${s.delegate}`;
   tHands.textContent = String(s.hands ?? 0);
 }, 500);
 addEventListener('pointermove', (e) => { if (!handVisible && e.isTrusted) stage.setHand(e.clientX, e.clientY, e.buttons ? 1 : 0); });

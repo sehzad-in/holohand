@@ -28,11 +28,13 @@ const page = await ctx.newPage();
 const pageStart = Date.now();
 await page.addInitScript(() => {
   addEventListener('DOMContentLoaded', () => window.HoloHand.on('handfound', () => {
+    const sr = document.querySelector('holohand-overlay').shadowRoot;
+    if (!sr.querySelector('#media-css')) sr.appendChild(Object.assign(document.createElement('style'), { id: 'media-css', textContent: '.fps{display:none}' }));
     if (window.__found) return;
     window.__found = { wall: Date.now(), cam: document.querySelector('holohand-overlay').shadowRoot.querySelector('video').currentTime };
   }));
 });
-await page.goto(`${base}/?autostart&delegate=CPU&perf=balanced`);
+await page.goto(`${base}/?autostart&media&delegate=CPU&perf=balanced`);
 await page.waitForFunction(() => window.__found, null, { timeout: 90_000 });
 const found = await page.evaluate(() => window.__found);
 // The fake webcam starts the showreel file when the camera opens; the performance begins 3 s into it.
@@ -50,9 +52,10 @@ execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-t', '11.5', '-i', path.joi
 // 2) OG image: compose a 1200x630 card around a live screenshot of the Core scene.
 const ctx2 = await browser.newContext({ viewport: { width: 1200, height: 630 }, permissions: ['camera'] });
 const p2 = await ctx2.newPage();
-await p2.goto(`${base}/?autostart&delegate=CPU&perf=balanced&scene=1`);
+await p2.goto(`${base}/?autostart&media&delegate=CPU&perf=balanced&scene=1`);
 await p2.waitForFunction(() => window.HoloHand?.getState().hands > 0, null, { timeout: 90_000 });
 await p2.addStyleTag({ content: '.core-copy,.legend,.bar{display:none!important} holohand-overlay{--hh-coach-bottom:-300px;--hh-toast-top:-300px}' });
+await p2.evaluate(() => document.querySelector('holohand-overlay').shadowRoot.appendChild(Object.assign(document.createElement('style'), { textContent: '.fps{display:none}' })));
 await p2.waitForTimeout(2500);
 const shot = (await p2.screenshot({ type: 'png' })).toString('base64');
 await p2.setContent(`<!doctype html><html><head><style>
