@@ -1,6 +1,7 @@
 appId: dev.holohand.desktop
 productName: HoloHand
 copyright: Copyright © 2026 HoloHand contributors (MIT)
+electronLanguages: [en-US]
 directories:
   output: release
   buildResources: build

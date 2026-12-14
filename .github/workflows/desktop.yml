@@ -1,0 +1,53 @@
+name: Desktop app
+on:
+  push:
+    branches: [main, 'claude/**']
+    paths: ['apps/desktop/**', 'packages/holohand/src/**', '.github/workflows/desktop.yml', 'pnpm-lock.yaml']
+  pull_request:
+    paths: ['apps/desktop/**', 'packages/holohand/src/**', '.github/workflows/desktop.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  linux:
+    name: Tests (Linux, fake webcam)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      - run: sudo apt-get update && sudo apt-get install -y ffmpeg xvfb
+      - run: pnpm exec playwright install --with-deps chromium
+      - working-directory: apps/desktop
+        run: |
+          pnpm typecheck
+          pnpm test
+          pnpm build
+          xvfb-run -a -s "-screen 0 1920x1080x24" pnpm e2e
+  windows:
+    name: Windows installer
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      - name: Unit tests
+        working-directory: apps/desktop
+        run: pnpm test
+      - name: SendInput smoke test (moves the real cursor)
+        working-directory: apps/desktop
+        run: node scripts/smoke-win.mjs
+      - name: Build installer
+        working-directory: apps/desktop
+        run: pnpm dist:win
+      - uses: actions/upload-artifact@v4
+        with:
+          name: HoloHand-Windows
+          path: |
+            apps/desktop/release/*.exe
+          if-no-files-found: error
+          retention-days: 30
