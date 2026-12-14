@@ -1,1 +1,1 @@
-{ "extends": "../../tsconfig.base.json", "compilerOptions": { "types": ["vite/client", "node"], "paths": { "holohand": ["../../packages/holohand/src/index.ts"] } }, "include": ["src", "vite.config.ts"] }
+{ "extends": "../../tsconfig.base.json", "compilerOptions": { "types": ["vite/client", "node"], "paths": { "holohand": ["../../packages/holohand/src/index.ts"], "holohand/sounds": ["../../packages/holohand/src/sounds.ts"] } }, "include": ["src", "vite.config.ts"] }
