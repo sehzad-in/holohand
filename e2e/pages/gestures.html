@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>HoloHand e2e: gestures to synthetic input</title>
+<style>
+  html,body{margin:0;background:#07101c;color:#e8fbff;font:16px system-ui,sans-serif}
+  main{height:400vh;background:repeating-linear-gradient(#07101c 0 200px,#0b1a2c 200px 400px)}
+  #box{position:fixed;left:calc(50% - 160px);top:calc(50% - 110px);width:320px;height:220px;border-radius:20px;background:#0d2236;border:2px solid #5ef2ff;display:grid;place-items:center;touch-action:none;user-select:none}
+  #hud{position:fixed;left:12px;top:12px;font:12px monospace;white-space:pre}
+</style></head>
+<body>
+<main></main>
+<div id="box">DRAG ME</div>
+<div id="hud"></div>
+<script>
+  const S = (window.__s = { keys: [], zoom: 1, wheel: 0, dragDx: 0, fists: 0, pointerdowns: 0 });
+  const box = document.getElementById('box');
+  let drag = null;
+  box.addEventListener('pointerdown', (e) => { S.pointerdowns++; drag = { x: e.clientX, left: box.offsetLeft }; });
+  addEventListener('pointermove', (e) => { if (drag && e.buttons) { const dx = e.clientX - drag.x; box.style.left = drag.left + dx + 'px'; S.dragDx = dx; } });
+  addEventListener('pointerup', () => (drag = null));
+  addEventListener('keydown', (e) => S.keys.push(e.key));
+  addEventListener('wheel', (e) => { if (e.ctrlKey) { e.preventDefault(); S.zoom *= Math.exp(-e.deltaY / 400); } else S.wheel += e.deltaY; }, { passive: false });
+  document.addEventListener('holohand:fist', () => S.fists++);
+  setInterval(() => (document.getElementById('hud').textContent = JSON.stringify({ ...S, scrollY: Math.round(scrollY) }, null, 1)), 200);
+</script>
+<script src="/holohand.js"></script>
+<script>HoloHand.start({ explainer: false, assetsBase: '/mediapipe/', delegate: 'CPU', performance: 'balanced' });</script>
+</body></html>

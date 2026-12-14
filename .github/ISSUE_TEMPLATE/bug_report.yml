@@ -1,0 +1,37 @@
+name: Bug report
+description: Something doesn't track, click or scroll the way it should
+labels: [bug, triage]
+body:
+  - type: markdown
+    attributes:
+      value: Thanks for the report! Please never attach raw camera recordings of other people.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What you did, what you expected, what you saw.
+    validations:
+      required: true
+  - type: dropdown
+    id: gesture
+    attributes:
+      label: Gesture
+      multiple: true
+      options: [pinch / click, pinch-drag, palm scroll, swipe, point / cursor, fist, two-hand scale/rotate, camera permission, other]
+  - type: input
+    id: browser
+    attributes:
+      label: Browser and OS
+      placeholder: Chrome 131 on macOS 15, M2 MacBook Air
+    validations:
+      required: true
+  - type: input
+    id: state
+    attributes:
+      label: HoloHand.getState() output
+      description: Run it in the console and paste fps, delegate and performance.
+  - type: textarea
+    id: repro
+    attributes:
+      label: Minimal reproduction
+      description: A URL, CodePen or snippet. Lighting and camera distance help too.

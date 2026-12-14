@@ -1,0 +1,12 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>HoloHand e2e: fallback</title></head>
+<body style="background:#07101c;color:#fff;font:16px system-ui">
+  <button id="target" onclick="this.textContent='CLICKED'" style="margin:200px;padding:30px">Click me with a mouse</button>
+  <script src="/holohand.js"></script>
+  <script>
+    const q = new URLSearchParams(location.search);
+    window.__statuses = [];
+    HoloHand.on('status', (d) => __statuses.push(d.status));
+    HoloHand.start({ assetsBase: '/mediapipe/', explainer: !q.has('noexplainer'), camera: !q.has('nocamera') });
+  </script>
+</body></html>

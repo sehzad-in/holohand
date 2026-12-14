@@ -1,0 +1,30 @@
+{
+  "name": "holohand-monorepo",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Control any webpage with your hands. Browser-only, on-device, zero install.",
+  "license": "MIT",
+  "type": "module",
+  "packageManager": "pnpm@10.28.0",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "build": "pnpm --filter holohand build && pnpm --filter demo build",
+    "dev": "pnpm --filter holohand build && pnpm --filter demo dev",
+    "preview": "pnpm --filter demo preview",
+    "test": "pnpm --filter holohand test",
+    "typecheck": "pnpm -r typecheck",
+    "size": "pnpm --filter holohand size",
+    "e2e": "playwright test --config e2e/playwright.config.ts",
+    "fixtures:video": "node e2e/synthetic/make-videos.mjs",
+    "fixtures:landmarks": "node e2e/synthetic/record-landmarks.mjs",
+    "media": "node tools/make-film.mjs && node tools/make-og.mjs"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.63.0",
+    "typescript": "^5.9.3",
+    "three": "0.187.0",
+    "@mediapipe/tasks-vision": "1.4.0"
+  }
+}
