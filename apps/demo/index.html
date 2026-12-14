@@ -7,12 +7,12 @@
   <meta name="description" content="Turn your webcam into a touchscreen in the air. Pinch to click, swipe, scroll and zoom on any website. Runs 100% on-device in your browser." />
   <meta property="og:title" content="HoloHand: control any webpage with your hands" />
   <meta property="og:description" content="Pinch to click. Open palm to scroll. Flick to swipe. One script tag, 100% on-device." />
-  <meta property="og:image" content="/og.png" />
+  <meta property="og:image" content="%BASE_URL%og.png" />
   <meta property="og:type" content="website" />
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="theme-color" content="#07060c" />
-  <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
-  <link rel="preload" href="/mediapipe/hand_landmarker.task" as="fetch" crossorigin />
+  <link rel="icon" href="%BASE_URL%favicon.svg" type="image/svg+xml" />
+  <link rel="preload" href="%BASE_URL%mediapipe/hand_landmarker.task" as="fetch" crossorigin />
 </head>
 <body class="intro-on">
   <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -32,7 +32,7 @@
   <canvas id="stage" aria-hidden="true"></canvas>
 
   <header class="bar">
-    <a class="mark" href="/" aria-label="HoloHand home">
+    <a class="mark" href="%BASE_URL%" aria-label="HoloHand home">
       <svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="12.5" /><circle cx="16" cy="16" r="4.5" class="f" /><path d="M16 1.5v5M16 25.5v5M1.5 16h5M25.5 16h5" /></svg>
       <span>HoloHand</span>
     </a>
@@ -42,7 +42,24 @@
       <button data-scene="2"><span class="ix">03</span>Feed</button>
     </nav>
     <div class="actions">
-      <a class="ghost" href="/try.html">Try it on any site</a>
+      <a class="ghost" href="%BASE_URL%try.html">Try it on any site</a>
+      <div class="settings">
+        <button id="settings" class="ghost icon" aria-expanded="false" aria-controls="settings-panel" aria-label="Settings">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8" /><circle cx="16" cy="7" r="2.2" /><circle cx="10" cy="17" r="2.2" /></svg>
+        </button>
+        <div id="settings-panel" class="settings-panel" role="dialog" aria-label="Settings" hidden>
+          <label class="switch">
+            <span class="sw-txt"><b>Sound effects</b><small>A soft sound for each gesture</small></span>
+            <input type="checkbox" id="sfx-on" role="switch" />
+            <span class="sw" aria-hidden="true"></span>
+          </label>
+          <label class="vol">
+            <span>Volume</span>
+            <input type="range" id="sfx-vol" min="0" max="100" step="1" />
+          </label>
+          <button id="sfx-test" class="ghost small">Play a sample</button>
+        </div>
+      </div>
       <button id="record" class="rec" aria-pressed="false"><span class="dot"></span><span class="lbl">Record clip</span></button>
     </div>
   </header>

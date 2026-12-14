@@ -4,6 +4,12 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+### Added
+- Optional gesture sound effects: `holohand/sounds` (ESM) and `dist/holohand-sounds.js` (script tag, `HoloHand.sounds()`). Ten synthesized Web Audio sounds, volume and mute, per-sound file overrides, a `stream()` for recording. Off unless you attach it; the core build is unchanged.
+- Demo: a Settings menu with a Sound effects switch and volume, saved in the browser. Record clip now includes the gesture sounds.
+- The hero film has a soundtrack: the same gesture sounds, timed to the real events in the film, over a quiet generated pad.
+- The demo can be built for a sub-path (`BASE=/holohand/`), for GitHub Pages.
+
 ## [0.1.0] - 2026-12-14
 
 ### Added

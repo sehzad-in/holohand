@@ -15,7 +15,7 @@ One script tag. Runs entirely in your browser. Your camera feed never leaves you
 
 <a href="https://holohand.vercel.app"><img src="docs/media/hero.webp" alt="A hand grabs a glass panel and flings it, flicks to the next scene, then stretches an iridescent holographic object with two hands. A small camera preview shows the tracked hand skeleton." width="800"></a>
 
-<sub>Rendered frame by frame from the real demo at 60 fps: a synthetic hand is tracked by real MediaPipe, and the library, UI and page run unmodified under a virtual 60 fps clock. [Full-quality 1080p60 MP4](docs/media/hero.mp4).</sub>
+<sub>Rendered frame by frame from the real demo at 60 fps: a synthetic hand is tracked by real MediaPipe, and the library, UI and page run unmodified under a virtual 60 fps clock. [Full-quality 1080p60 MP4, with sound](docs/media/hero.mp4).</sub>
 
 </div>
 
@@ -108,6 +108,28 @@ HoloHand.start({
 ```
 
 Full reference: [docs/API.md](docs/API.md).
+
+## Sound effects (optional)
+
+A soft, synthesized sound for each gesture: a glass tick when your fingers touch, a bell on click, a magnetic lock on grab, a whoosh that pans with your swipe, a shimmer chord for two-hand zoom. It ships as a separate 5 KB add-on, so the core stays silent and small.
+
+```html
+<script src="https://cdn.jsdelivr.net/npm/holohand@0.1/dist/holohand.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/holohand@0.1/dist/holohand-sounds.js"></script>
+<script>
+  button.onclick = () => { HoloHand.start(); HoloHand.sounds({ volume: 0.6 }); };
+</script>
+```
+
+```js
+import HoloHand from 'holohand';
+import { attachSounds } from 'holohand/sounds';
+
+const sfx = attachSounds(HoloHand, { volume: 0.6 });
+sfx.setMuted(true);   // wire this to your own settings toggle
+```
+
+Browsers only allow audio after a click or key press, so call it from one (or add `data-autostart` to the sounds script tag and it waits for the first click). Every sound is generated with Web Audio at runtime: no audio files, nothing to download, nothing to license. Prefer your own? Swap any of them for a file: `attachSounds(HoloHand, { files: { click: '/sfx/click.ogg' } })`. The [Kenney](https://kenney.nl/assets/category:Audio) packs are CC0 and work well.
 
 ## Performance
 

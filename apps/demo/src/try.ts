@@ -9,9 +9,10 @@ import HoloHand from 'holohand';
 
 const $ = <T extends HTMLElement = HTMLElement>(s: string) => document.querySelector(s) as T;
 const origin = location.origin;
+const site = location.origin + import.meta.env.BASE_URL.replace(/\/$/, ''); // where holohand.js and mediapipe/ live
 
 // Bookmarklet: loads holohand.js from this deployment; a second click pauses / resumes.
-const bm = `(()=>{if(window.HoloHand){HoloHand.toggle();return}var o='${origin}',s=document.createElement('script');s.src=o+'/holohand.js';s.crossOrigin='anonymous';s.onload=function(){HoloHand.start({assetsBase:o+'/mediapipe/'})};s.onerror=function(){alert('This site blocks outside scripts, so HoloHand cannot run here.')};document.documentElement.appendChild(s)})()`;
+const bm = `(()=>{if(window.HoloHand){HoloHand.toggle();return}var o='${site}',s=document.createElement('script');s.src=o+'/holohand.js';s.crossOrigin='anonymous';s.onload=function(){HoloHand.start({assetsBase:o+'/mediapipe/'})};s.onerror=function(){alert('This site blocks outside scripts, so HoloHand cannot run here.')};document.documentElement.appendChild(s)})()`;
 $<HTMLAnchorElement>('#bookmarklet').href = 'javascript:' + encodeURIComponent(bm);
 $('#bookmarklet').addEventListener('click', (e) => { e.preventDefault(); $('.hint').textContent = 'Drag it to the bookmarks bar, then click it on any site.'; });
 
@@ -28,14 +29,14 @@ async function hands() {
   started = true;
   $('#hands').textContent = 'Hand control on';
   const delegate = new URLSearchParams(location.search).get('delegate') === 'CPU' ? 'CPU' : undefined;
-  await HoloHand.start({ assetsBase: '/mediapipe/', delegate });
+  await HoloHand.start({ assetsBase: import.meta.env.BASE_URL + 'mediapipe/', delegate });
 }
 $('#hands').addEventListener('click', hands);
 
 const frame = $<HTMLIFrameElement>('#frame'), box = $('#sandbox');
 document.querySelectorAll<HTMLButtonElement>('[data-sample]').forEach((b) =>
   b.addEventListener('click', () => {
-    frame.src = b.dataset.sample!;
+    frame.src = import.meta.env.BASE_URL + b.dataset.sample!;
     $('#sandbox-title').textContent = b.textContent || 'Sample page';
     box.hidden = false;
     hands();
@@ -59,7 +60,7 @@ $('#url-form').addEventListener('submit', (e) => {
   }
 });
 if (new URLSearchParams(location.search).get('sample')) {
-  frame.src = '/sandbox/' + new URLSearchParams(location.search).get('sample') + '.html';
+  frame.src = import.meta.env.BASE_URL + 'sandbox/' + new URLSearchParams(location.search).get('sample') + '.html';
   box.hidden = false;
   if (new URLSearchParams(location.search).has('hands')) hands();
 }

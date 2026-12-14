@@ -93,6 +93,36 @@ Every gesture is dispatched as a `CustomEvent` named `holohand:<type>` on the el
 | `twohandstart` / `twohand` / `twohandend` | `scale`, `rotation` (radians) | Both hands pinching. |
 | `performance` | `mode` | Auto performance mode switched. |
 
+## Sound effects
+
+An optional add-on, not part of the core build. Each gesture event plays a sound synthesized with Web Audio; nothing is downloaded.
+
+```js
+import { attachSounds } from 'holohand/sounds';   // or <script src="dist/holohand-sounds.js"> then HoloHand.sounds(opts)
+const sfx = attachSounds(HoloHand, { volume: 0.6 });
+```
+
+Call it from a click or key press: browsers keep audio locked until the first user gesture (if you attach earlier, it unlocks itself on the next one). With `data-autostart` on the sounds script tag it attaches on the first click.
+
+| Option | Default | |
+| --- | --- | --- |
+| `volume` | `0.6` | Master volume, 0 to 1. |
+| `muted` | `false` | Start muted. |
+| `only` | all | Play only these sounds, e.g. `['click', 'swipe']`. |
+| `files` | | Replace a sound with your own file: `{ click: '/sfx/click.ogg' }`. |
+
+| Sound | Plays on |
+| --- | --- |
+| `found` / `lost` | `handfound` / `handlost` |
+| `press` | `pinchstart` |
+| `click` | `pinch` |
+| `grab` / `release` | `dragstart` / `dragend` |
+| `swipe` | `swipe` (pans left or right with the flick) |
+| `stretch` / `unstretch` | `twohandstart` / `twohandend` |
+| `fist` | `fist` |
+
+The returned player has `play(name, detail?)`, `setVolume(v)`, `setMuted(m)`, `muted`, `stream()` (a `MediaStream` of the sounds, for recording) and `detach()`. `renderOffline(cues, seconds)` renders timed sounds to an `AudioBuffer`, which is how the README film is scored.
+
 ## Elements
 
 - The overlay is a `<holohand-overlay>` element with an open shadow root. Position the toast and coach with CSS custom properties: `holohand-overlay { --hh-toast-top: 80px; --hh-coach-bottom: 90px; }`.

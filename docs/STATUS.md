@@ -17,6 +17,9 @@ _Last updated 14 December 2026. Version 0.1.0, not yet released._
 | Cinematic demo (`apps/demo`): glass panels, particles, grab panels, swipe scenes, two-hand 3D core | Done | `demo.spec.ts` showreel test drives it with a synthetic hand |
 | Record clip (MP4 preferred, WebM fallback) with "Made with HoloHand" badge, on by default, switchable off | Done | `demo.spec.ts` downloads a real clip and checks its size |
 | Try page + bookmarklet + sample pages | Done | `demo.spec.ts`: hands scroll a sample in an iframe; bookmarklet injects into a page with no HoloHand |
+| Gesture sound effects add-on (`holohand/sounds`, `holohand-sounds.js`): 10 synthesized sounds, volume, mute, file overrides | Done | `test/sounds.test.ts` (Web Audio stub); demo Settings e2e; not yet heard on real speakers by you |
+| Demo Settings menu: Sound effects switch + volume, saved per browser; Record clip includes the sounds | Done | `demo.spec.ts` settings test; screenshots at desktop and phone width |
+| GitHub Pages build (`BASE=/holohand/`) | Pushed to `gh-pages`, Pages not switched on yet | Built and served under `/holohand/` locally; real MediaPipe tracked a hand, no 404s |
 | README landing page, hero GIF/MP4, OG image | Done | Media generated from the real demo by `pnpm media` |
 | Docs: API, architecture, contributing, code of conduct, security, changelog, issue/PR templates, CI workflow | Done | Reviewed |
 | 10 good first issues, repo description + topics | Drafted | `docs/GOOD_FIRST_ISSUES.md`, `docs/REPO.md` |
@@ -50,6 +53,7 @@ pnpm media        # render hero.mp4 (1080p60), hero.webp (README, 60 fps), hero.
 - **Synthetic events are untrusted.** Pages that check `event.isTrusted`, and actions that browsers reserve for real user gestures (file pickers, fullscreen, some popups, clipboard), won't respond to a pinch.
 - **Cross-origin iframes** (embedded videos, payment forms) can't be reached. Same-origin iframes and open shadow roots work.
 - **Strict Content-Security-Policy** sites block the bookmarklet. It shows a message saying so.
+- **Sounds are synthesized, and tuned by numbers, not ears.** This sandbox has no speakers. Levels were checked (no clipping, peaks measured), but listen on real speakers and say which ones to change. Any sound can be swapped for a CC0 file with the `files` option.
 - **The hero film is rendered, not filmed.** `tools/make-film.mjs` tracks a synthetic hand with real MediaPipe, then renders the unmodified demo frame by frame under a virtual 60 fps clock. The README caption says so. A clip of a real hand would be stronger marketing.
 - **Placeholders until launch:** `https://holohand.vercel.app` (live demo) and the jsDelivr snippet (needs `npm publish`). Replace the domain everywhere if Vercel assigns a different one.
 

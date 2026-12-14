@@ -45,6 +45,28 @@ button { font: inherit; color: inherit; }
 .rec[aria-pressed='true'] { border-color: #ff6a55; background: rgba(255, 106, 85, 0.16); }
 .rec[aria-pressed='true'] .dot { animation: blink 1s steps(2) infinite; }
 @keyframes blink { 50% { opacity: 0.2; } }
+/* ---------- Settings ---------- */
+.settings { position: relative; }
+.ghost.icon { display: grid; place-items: center; width: 40px; height: 40px; padding: 0; }
+.ghost.icon svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; }
+.ghost.icon[aria-expanded='true'] { border-color: rgba(143, 245, 225, 0.55); }
+.settings-panel { position: absolute; top: calc(100% + 10px); right: 0; z-index: 40; width: 272px; display: grid; gap: 16px; padding: 18px; border-radius: 18px; background: rgba(18, 16, 28, 0.9); backdrop-filter: blur(16px); box-shadow: 0 24px 60px -20px rgba(0, 0, 0, 0.7); transform-origin: top right; animation: pop 0.22s var(--ease); }
+.settings-panel[hidden] { display: none; }
+.settings-panel::before { content: ''; position: absolute; inset: 0; border-radius: inherit; padding: 1px; background: var(--foil); -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude; opacity: 0.5; pointer-events: none; }
+@keyframes pop { from { opacity: 0; transform: translateY(-4px) scale(0.98); } }
+.switch { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 14px; cursor: pointer; }
+.sw-txt b { display: block; font: 500 14px/1.2 var(--display); letter-spacing: 0.01em; }
+.sw-txt small { display: block; margin-top: 4px; font-size: 12.5px; color: var(--haze); }
+.switch input { position: absolute; opacity: 0; pointer-events: none; }
+.sw { position: relative; width: 42px; height: 24px; border-radius: 999px; background: rgba(242, 239, 248, 0.14); transition: background 0.25s; }
+.sw::after { content: ''; position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%; background: var(--pearl); transition: transform 0.25s var(--ease); }
+.switch input:checked + .sw { background: var(--foil); }
+.switch input:checked + .sw::after { transform: translateX(18px); background: var(--ink); }
+.switch input:focus-visible + .sw { outline: 2px solid var(--mint); outline-offset: 3px; }
+.vol { display: grid; gap: 8px; font-size: 13px; color: var(--haze); }
+.vol input { width: 100%; accent-color: var(--mint); }
+.vol input:disabled { opacity: 0.35; }
+.ghost.small { padding: 8px 14px; font-size: 13px; justify-self: start; }
 .rec-hud[hidden] { display: none; }
 .rec-hud { position: fixed; top: 76px; right: 32px; z-index: 20; display: grid; gap: 8px; padding: 14px 16px; border-radius: 14px; background: rgba(18, 16, 28, 0.85); border: 1px solid rgba(242, 239, 248, 0.12); backdrop-filter: blur(14px); font-size: 13px; }
 holohand-overlay { --hh-toast-top: 84px; --hh-coach-bottom: 96px; }
@@ -151,7 +173,9 @@ body.intro-on #world, body.intro-on .legend, body.intro-on .scenes { opacity: 0;
 @media (max-width: 900px) {
   .bar { grid-template-columns: auto 1fr; padding: 14px 16px; }
   .scenes { display: none; }
-  .actions .ghost, .flick-cue { display: none; }
+  .actions > .ghost, .flick-cue { display: none; }
+  .settings { position: static; }
+  .settings-panel { position: fixed; top: 68px; left: 16px; right: 16px; width: auto; }
   .intro { background: linear-gradient(180deg, rgba(7, 6, 12, 0.55), rgba(7, 6, 12, 0.92) 70%); }
   /* Panels become a scrollable stack you can still grab and fling. */
   .deck { display: flex; flex-direction: column; gap: 14px; padding: 84px 16px 120px; overflow-y: auto; }
