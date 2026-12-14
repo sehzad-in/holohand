@@ -78,7 +78,11 @@ HoloHand.on('twohand', (d) => {
   if (current !== 1) return;
   core.scale = Math.max(0.4, Math.min(2.6, base.scale * (d.scale as number)));
   core.rotY = base.rot - (d.rotation as number);
+  cScale.textContent = `${core.scale.toFixed(2)}×`;
+  cRot.textContent = `${Math.round((-(d.rotation as number) * 180) / Math.PI)}°`;
 });
+const cScale = $('#c-scale'), cRot = $('#c-rot');
+coreScene.addEventListener('wheel', () => (cScale.textContent = `${core.scale.toFixed(2)}×`));
 
 // Telemetry + particles follow the hand.
 const tPose = $('#t-pose'), tPinch = $<HTMLMeterElement>('#t-pinch'), tFps = $('#t-fps'), tHands = $('#t-hands');

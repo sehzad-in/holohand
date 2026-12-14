@@ -136,7 +136,7 @@ export class Stage {
     const dt = Math.min(0.05, (now - this.last) / 1000);
     this.last = now;
     if (!reduced) this.uni.uTime.value += dt;
-    this.coreVisible += ((this.coreShown ? 1 : 0) - this.coreVisible) * Math.min(1, dt * 5);
+    this.coreVisible += ((this.coreShown ? 1 : 0) - this.coreVisible) * Math.min(1, dt * (this.coreShown ? 5 : 9));
     const c = this.core, t = this.coreTarget;
     const s = Math.max(0.001, this.coreVisible * t.scale);
     c.scale.setScalar(c.scale.x + (s - c.scale.x) * Math.min(1, dt * 10));

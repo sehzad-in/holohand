@@ -67,8 +67,10 @@ export const timelines = {
 
 /** Long, cinematic performance for the demo e2e and hero GIF. */
 timelines.showreel = {
-  duration: 15,
-  at: (t) => {
+  duration: 18,
+  // 3 s idle lead-in absorbs camera + model start-up, so the performance starts after tracking is live.
+  at: (t0) => {
+    const t = Math.max(0, t0 - 3);
     const main = kf(t, [
       [0, { ...RELAX, x: 0, y: -2 }],
       [1.3, { ...RELAX, x: 0, y: -2 }],

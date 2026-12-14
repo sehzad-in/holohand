@@ -289,9 +289,13 @@ class Controller {
         px = this.cur.tx; py = this.cur.ty;
         if (syn) this.synth.release(px, py, tapped);
         break;
+      case 'dragend':
+      case 'twohandend':
       case 'pinch':
-        px = this.cur.tx; py = this.cur.ty;
-        this.overlay.ripple(px, py);
+        if (ev.type === 'pinch') {
+          px = this.cur.tx; py = this.cur.ty;
+          this.overlay.ripple(px, py);
+        }
         if (o.coach && this.coachStage === 1) {
           this.coachStage = 2;
           this.overlay.coach('✋ Open palm to scroll  ·  👋 Flick to swipe  ·  🙌 Two pinches to zoom');
