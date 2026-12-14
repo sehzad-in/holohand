@@ -3,7 +3,7 @@
   "productName": "HoloHand",
   "private": true,
   "type": "module",
-  "version": "0.3.1",
+  "version": "0.4.0",
   "description": "Control your whole computer with your hands. On-device, no cloud.",
   "author": "HoloHand contributors",
   "license": "MIT",

@@ -1,4 +1,4 @@
-// Renders the app + tray icons from SVG with Playwright and packs a multi-size .ico. Run once; outputs are committed.
+// Legacy: renders the old ring icons. The app now ships the brand icons from brand/icons (PR 4); kept for reference only.
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';

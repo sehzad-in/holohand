@@ -2,10 +2,14 @@ import '@fontsource-variable/unbounded';
 import '@fontsource-variable/hanken-grotesk';
 import './panel.css';
 import type { DesktopApi } from '../preload/preload';
-import type { Settings, Telemetry } from '../shared/types';
+import type { FlickDir, Settings, Telemetry } from '../shared/types';
+import { FLICK_PRESETS, SHORTCUTS, comboLabel, flickCombo } from '../shared/shortcuts';
 
 declare global { interface Window { holohand: DesktopApi } }
 const api = window.holohand;
+// Dropping a file on the window must never navigate it away.
+for (const ev of ['dragover', 'drop']) addEventListener(ev, (e) => e.preventDefault());
+const esc = (s: string) => s.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
 const $ = <T extends HTMLElement = HTMLElement>(sel: string) => document.querySelector(sel) as T;
 
 let settings: Settings;
@@ -34,9 +38,23 @@ function paintRange(el: HTMLInputElement) {
   (el.nextElementSibling as HTMLOutputElement).textContent = fmt(el);
 }
 
+// Flick shortcut pickers.
+for (const sel of document.querySelectorAll<HTMLSelectElement>('select.shortcut')) {
+  sel.innerHTML = SHORTCUTS.map((s) => `<option value="${s.id}">${esc(s.label)}</option>`).join('');
+}
+$<HTMLSelectElement>('#flick-preset').insertAdjacentHTML('beforeend',
+  Object.entries(FLICK_PRESETS).map(([id, p]) => `<option value="${id}">${esc(p.label)}</option>`).join(''));
+$<HTMLSelectElement>('#flick-preset').addEventListener('change', async (e) => {
+  const el = e.target as HTMLSelectElement, p = FLICK_PRESETS[el.value];
+  el.value = '';
+  if (p) { settings = await api.setSettings({ flicks: { ...p.map }, gestures: { ...settings.gestures, swipe: true } }); render(); }
+});
+
 for (const el of document.querySelectorAll<HTMLElement>('[data-k]')) {
   const k = el.dataset.k!;
-  if (el instanceof HTMLInputElement) {
+  if (el instanceof HTMLInputElement && el.type === 'text') {
+    el.addEventListener('input', () => set(k, el.value));
+  } else if (el instanceof HTMLInputElement) {
     el.addEventListener('input', () => { paintRange(el); set(k, Number(el.value)); });
   } else if (el instanceof HTMLSelectElement) {
     el.addEventListener('change', () => set(k, k === 'displayId' ? Number(el.value) : el.value));
@@ -49,7 +67,8 @@ $('#enabled').addEventListener('click', () => set('enabled', !settings.enabled))
 function render() {
   for (const el of document.querySelectorAll<HTMLElement>('[data-k]')) {
     const v = get(el.dataset.k!);
-    if (el instanceof HTMLInputElement) { if (document.activeElement !== el) el.value = String(v); paintRange(el); }
+    if (el instanceof HTMLInputElement && el.type === 'text') { if (document.activeElement !== el) el.value = String(v ?? ''); }
+    else if (el instanceof HTMLInputElement) { if (document.activeElement !== el) el.value = String(v); paintRange(el); }
     else if (el instanceof HTMLSelectElement) {
       el.value = String(v);
       if (el.id === 'displays' && el.selectedIndex < 0) el.value = String(mainDisplay);
@@ -62,6 +81,13 @@ function render() {
     : 'Paused. Your mouse and keyboard work as usual.';
   for (const m of document.querySelectorAll<HTMLElement>('.meter em')) m.style.left = settings.pinchAt + '%';
   $('#cam').classList.toggle('off', !settings.enabled);
+  for (const d of ['left', 'right', 'up', 'down'] as FlickDir[]) {
+    const custom = settings.flicks[d] === 'custom';
+    $<HTMLInputElement>(`input[data-k="flickCustom.${d}"]`).hidden = !custom;
+    const c = flickCombo(settings.flicks, settings.flickCustom, d), out = $(`[data-combo="${d}"]`);
+    out.classList.toggle('bad', custom && !c && !!settings.flickCustom[d]);
+    out.textContent = c ? comboLabel(c) : custom ? (settings.flickCustom[d] ? 'Unknown key: use names like Ctrl, Shift, Alt, Win, A–Z, F1–F12' : 'Type the keys, joined with +') : 'Does nothing';
+  }
   syncPreview();
 }
 
@@ -89,7 +115,6 @@ async function listCameras() {
   sel.innerHTML = '<option value="">Default camera</option>' + devs.map((d, i) => `<option value="${d.deviceId}">${esc(d.label || 'Camera ' + (i + 1))}</option>`).join('');
   sel.value = settings.cameraId;
 }
-const esc = (s: string) => s.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
 
 // ---------- live telemetry ----------
 const skel = $<HTMLCanvasElement>('#skel');

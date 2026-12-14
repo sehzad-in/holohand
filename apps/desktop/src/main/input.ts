@@ -109,6 +109,9 @@ export class InputRouter {
     }
   }
 
+  /** A mouse button is currently held down (drag in progress). */
+  get holding() { return this.held.size > 0; }
+
   releaseAll(): void {
     for (const b of this.held) this.backend.button(b, false);
     this.held.clear();

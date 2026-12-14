@@ -1,9 +1,10 @@
-import { app, BrowserWindow, globalShortcut, ipcMain, Menu, nativeImage, net, protocol, screen, session, shell, Tray, type Display } from 'electron';
+import { app, BrowserWindow, globalShortcut, ipcMain, Menu, nativeImage, net, powerMonitor, protocol, screen, session, shell, Tray, type Display, type IpcMainEvent, type IpcMainInvokeEvent } from 'electron';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { createBackend, InputRouter } from './input';
 import { SettingsStore } from './settings';
 import type { InputAction, Settings, Telemetry } from '../shared/types';
+import { validCombo } from '../shared/shortcuts';
 
 const DEV = process.argv.includes('--dev');
 const TEST = !!process.env.HOLOHAND_INPUT_LOG;
@@ -42,6 +43,11 @@ let router: InputRouter;
 let overlay: BrowserWindow | null = null;
 let panel: BrowserWindow | null = null;
 let tray: Tray | null = null;
+let quitting = false;
+let shortcutOk = true;
+/** Last sign of life from the overlay's tracking loop (see the watchdog below). */
+let lastBeat = 0;
+const overlayCrashes: number[] = [];
 
 const icon = (name: string) => nativeImage.createFromPath(path.join(RES, 'assets', name));
 
@@ -92,7 +98,22 @@ function createOverlay() {
   const h = overlay.getNativeWindowHandle();
   router?.backend.ignoreWindow?.(h.length >= 8 ? Number(h.readBigUInt64LE(0)) : h.readUInt32LE(0));
   load(overlay, 'overlay.html');
+  const wc = overlay.webContents;
   overlay.on('closed', () => (overlay = null));
+  // A crashed or hung tracker must never leave a mouse button held down. Bring it back, but give up on a crash loop.
+  wc.on('render-process-gone', (_e, d) => {
+    console.error('[holohand] overlay renderer gone:', d.reason);
+    router?.releaseAll();
+    if (quitting) return;
+    const now = Date.now();
+    overlayCrashes.push(now);
+    while (overlayCrashes.length && now - overlayCrashes[0] > 60_000) overlayCrashes.shift();
+    if (overlayCrashes.length > 4) { apply({ enabled: false }); tray?.setToolTip('HoloHand: hand tracking stopped after repeated crashes. Resume from this menu.'); return; }
+    overlay?.destroy();
+    overlay = null;
+    setTimeout(() => { if (!overlay && !quitting) createOverlay(); }, 1000);
+  });
+  wc.on('unresponsive', () => router?.releaseAll());
 }
 
 function placeOverlay() {
@@ -145,15 +166,15 @@ function apply(patch: Partial<Settings>) {
 function refreshTray() {
   if (!tray) return;
   const on = store.data.enabled;
-  tray.setToolTip(`HoloHand: hand control ${on ? 'on' : 'off'}`);
+  tray.setToolTip(`HoloHand: hand control ${on ? 'on' : 'off'}${shortcutOk ? ' (Ctrl+Alt+H)' : ''}`);
   tray.setImage(icon(on ? 'tray.png' : 'tray-off.png'));
   tray.setContextMenu(Menu.buildFromTemplate([
-    { label: on ? 'Pause hand control' : 'Resume hand control', accelerator: SHORTCUT, click: () => setEnabled(!on) },
+    { label: on ? 'Pause hand control' : 'Resume hand control', accelerator: shortcutOk ? SHORTCUT : undefined, click: () => setEnabled(!on) },
     { label: 'Open HoloHand', click: () => createPanel(true) },
     { type: 'separator' },
     { label: 'Start with Windows', type: 'checkbox', checked: store.data.launchAtLogin, visible: process.platform !== 'linux', click: (i) => apply({ launchAtLogin: i.checked }) },
     { type: 'separator' },
-    { label: 'Quit HoloHand', click: () => { app.quit(); } },
+    { label: 'Quit HoloHand', click: () => { quitting = true; app.quit(); } },
   ]));
 }
 
@@ -179,38 +200,107 @@ app.whenReady().then(async () => {
   session.defaultSession.setPermissionCheckHandler((wc, perm) => perm === 'media' && !!wc && own(wc.getURL()));
 
   router.snapper.enabled = store.data.snap;
-  ipcMain.handle('settings:get', () => store.data);
-  ipcMain.handle('settings:set', (_e, patch: Partial<Settings>) => apply(patch));
-  ipcMain.handle('app:info', () => ({
+  // Only our own pages may talk to the main process, and only the overlay may drive the mouse and keyboard.
+  const ownFrame = (e: IpcMainEvent | IpcMainInvokeEvent) => own(e.senderFrame?.url || '');
+  const fromOverlay = (e: IpcMainEvent) => !!overlay && !overlay.isDestroyed() && e.sender === overlay.webContents && ownFrame(e);
+  const guard = <A extends unknown[], R>(fn: (...a: A) => R) => (e: IpcMainInvokeEvent, ...a: A): R | undefined => (ownFrame(e) ? fn(...a) : undefined);
+  ipcMain.handle('settings:get', guard(() => store.data));
+  ipcMain.handle('settings:set', guard((patch: Partial<Settings>) => apply(sanitize(patch))));
+  ipcMain.handle('app:info', guard(() => ({
     version: app.getVersion(), delegate: process.env.HOLOHAND_DELEGATE || '', backend: router.backend.name, platform: process.platform, shortcut: 'Ctrl+Alt+H',
     displays: screen.getAllDisplays().map((d, i) => ({ id: d.id, label: `Display ${i + 1}${d.id === screen.getPrimaryDisplay().id ? ' (main)' : ''}`, size: `${d.size.width}×${d.size.height}` })),
-  }));
-  ipcMain.on('input', (_e, actions: InputAction[]) => {
-    if (!store.data.enabled) return;
-    for (const a of actions) router.apply(a);
+    shortcutOk,
+  })));
+  ipcMain.on('input', (e, actions: InputAction[]) => {
+    if (!fromOverlay(e) || !store.data.enabled || !Array.isArray(actions)) return;
+    lastBeat = Date.now();
+    for (const a of actions) if (validAction(a)) router.apply(a);
   });
-  ipcMain.on('input:release', () => router.releaseAll());
-  ipcMain.on('telemetry', (_e, t: Telemetry) => {
+  ipcMain.on('input:release', (e) => { if (fromOverlay(e)) router.releaseAll(); });
+  ipcMain.on('alive', (e) => { if (fromOverlay(e)) lastBeat = Date.now(); });
+  ipcMain.on('telemetry', (e, t: Telemetry) => {
+    if (!fromOverlay(e)) return;
     if (panel && panel.isVisible() && !panel.isMinimized()) panel.webContents.send('telemetry', t);
   });
-  ipcMain.on('panel:open', () => createPanel(true));
+  ipcMain.on('panel:open', (e) => { if (ownFrame(e)) createPanel(true); });
+
+  // Watchdog: a held button with no word from the tracker for 1.5 s (renderer hung, GPU reset) is let go.
+  setInterval(() => { if (router.holding && Date.now() - lastBeat > 1500) router.releaseAll(); }, 500).unref();
 
   createOverlay();
   tray = new Tray(icon('tray.png'));
   tray.on('click', () => createPanel(true));
   refreshTray();
-  globalShortcut.register(SHORTCUT, () => setEnabled(!store.data.enabled));
+  shortcutOk = globalShortcut.register(SHORTCUT, () => setEnabled(!store.data.enabled));
+  if (!shortcutOk) console.warn(`[holohand] ${SHORTCUT} is taken by another app; use the tray menu to pause.`);
+  refreshTray();
   screen.on('display-removed', placeOverlay);
   screen.on('display-added', placeOverlay);
   screen.on('display-metrics-changed', placeOverlay);
+  // After sleep or a locked screen the camera stream is usually dead: ask the tracker to reopen it.
+  const restartCamera = () => overlay?.webContents.send('camera:restart');
+  powerMonitor.on('resume', restartCamera);
+  powerMonitor.on('unlock-screen', restartCamera);
+  powerMonitor.on('suspend', () => router.releaseAll());
+  powerMonitor.on('lock-screen', () => router.releaseAll());
+  // Windows shutdown / log off doesn't fire before-quit: save and let go of everything here too.
+  powerMonitor.on('shutdown', () => { quitting = true; router.releaseAll(); store.flush(); });
+  app.on('child-process-gone', (_e, d) => {
+    if (d.type !== 'GPU') return;
+    router.releaseAll();
+    // The tracker's WebGL context dies with the GPU process: reload it so tracking comes back.
+    setTimeout(() => { if (overlay && !overlay.isDestroyed()) overlay.webContents.reload(); }, 800);
+  });
 
   const hidden = process.argv.includes('--hidden') && store.data.onboarded;
   if (!hidden || DEV) createPanel(true);
 });
 
 app.on('before-quit', () => {
+  quitting = true;
   router?.releaseAll();
   store?.flush();
 });
+
+// No page of ours ever navigates away, opens windows or embeds webviews. A dropped file or a stray link can't turn
+// a page that has the OS-input bridge into one that shows someone else's content.
+app.on('web-contents-created', (_e, wc) => {
+  wc.on('will-navigate', (ev, url) => { if (!url.startsWith('app://holohand/')) ev.preventDefault(); });
+  wc.on('will-redirect', (ev, url) => { if (!url.startsWith('app://holohand/')) ev.preventDefault(); });
+  wc.on('will-attach-webview', (ev) => ev.preventDefault());
+  wc.setWindowOpenHandler(({ url }) => {
+    if (/^https:\/\//.test(url)) shell.openExternal(url);
+    return { action: 'deny' };
+  });
+});
+
+process.on('uncaughtException', (err) => {
+  console.error('[holohand] uncaught:', err);
+  router?.releaseAll();
+});
+process.on('unhandledRejection', (err) => console.error('[holohand] unhandled rejection:', err));
+
+/** Shape check for input coming over IPC. Key combos must be fully mappable (see shared/shortcuts). */
+function validAction(a: InputAction): boolean {
+  if (!a || typeof a !== 'object') return false;
+  const n = (v: unknown) => typeof v === 'number' && Number.isFinite(v);
+  const b = (v: unknown) => v === 'left' || v === 'right' || v === 'middle';
+  switch (a.t) {
+    case 'move': return n(a.x) && n(a.y);
+    case 'down': case 'up': case 'click': return b(a.b);
+    case 'scroll': return n(a.dx) && n(a.dy) && Math.abs(a.dx) < 1e5 && Math.abs(a.dy) < 1e5;
+    case 'zoom': return n(a.steps) && Math.abs(a.steps) <= 20;
+    case 'keys': return Array.isArray(a.combo) && a.combo.length <= 4 && a.combo.every((k) => typeof k === 'string') && validCombo(a.combo);
+    default: return false;
+  }
+}
+
+/** Settings patches from the panel: drop unknown keys. */
+function sanitize(patch: Partial<Settings>): Partial<Settings> {
+  if (!patch || typeof patch !== 'object') return {};
+  const out: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(patch)) if (k in store.data || k === 'swipeAction') out[k] = v;
+  return out as Partial<Settings>;
+}
 app.on('will-quit', () => globalShortcut.unregisterAll());
 app.on('window-all-closed', () => { /* lives in the tray */ });

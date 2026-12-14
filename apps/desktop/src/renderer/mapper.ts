@@ -6,12 +6,14 @@
  *   index + thumb pinch, move    → left drag
  *   middle + thumb pinch, tap    → right click
  *   pinky + thumb pinch, move    → zoom (Ctrl + wheel): up = in, down = out
- *   fist, move up / down         → scroll: the page follows the fist, speed follows the fist, flings on release
- *   flick with a flat hand       → swipe action (arrows, back/forward, desktops, media)
+ *   fist, move any direction     → scroll: the page follows the fist, speed follows the fist, flings on release
+ *   flick with a flat hand       → a shortcut per direction (arrows, back/forward, tabs, desktops, media, custom)
+ *   move or tilt the palm        → moves the cursor (tilt aims it like a flashlight)
  *   relaxed or open hand         → only moves the cursor, never clicks or scrolls
  */
-import type { InputAction, Settings, SwipeAction } from '../shared/types';
-import { FistScroll, Flick, type HandSample } from './hand-gestures';
+import type { InputAction, Settings } from '../shared/types';
+import { flickCombo } from '../shared/shortcuts';
+import { FistScroll, Flick, PalmAim, Steady, type HandSample } from './hand-gestures';
 
 // The engine's event union is widened here so this file works with both the current and the finger-aware engine.
 export interface EngineEvent {
@@ -32,20 +34,17 @@ export interface MapperOut {
   cues: string[];
 }
 
-const SWIPES: Record<Exclude<SwipeAction, 'off'>, Record<string, string[]>> = {
-  arrows: { left: ['left'], right: ['right'], up: ['up'], down: ['down'] },
-  // Like a touchpad: hand moves right = go back.
-  history: { right: ['browserback'], left: ['browserforward'], up: ['pageup'], down: ['pagedown'] },
-  desktops: { left: ['ctrl', 'win', 'right'], right: ['ctrl', 'win', 'left'], up: ['win', 'tab'], down: ['win', 'd'] },
-  media: { right: ['medianext'], left: ['mediaprev'], up: ['volumeup'], down: ['mediaplay'] },
-};
-
 /** Ctrl+wheel notches per unit of natural-log zoom (~12 % per notch). */
 const ZOOM_NOTCH = 0.12;
 const EDGE = 0.06;
+/** Extra reach around the screen centre per sensitivity step, on top of the edge margin. */
+const REACH_PER_STEP = 0.035;
+/** Palm tilt → screen fraction (unit-normal change of ~0.5 ≈ 30° tilt ≈ 40 % of the screen). */
+const AIM_GAIN = 0.8;
 const clamp01 = (v: number) => (v < 0 ? 0 : v > 1 ? 1 : v);
 /** Screen fraction a pinched hand must travel before a drag presses the button, or hold time. */
-const DRAG_COMMIT = 0.04;
+// Scaled with the smaller hand box (2.1 vs the library's 2.8 palm lengths), so the same hand wobble is tolerated.
+const DRAG_COMMIT = 0.055;
 const DRAG_HOLD_MS = 900;
 const FIST_GUARD_MS = 450;
 
@@ -64,15 +63,26 @@ export class DesktopMapper {
   /** Opening or closing a fist sweeps the fingertips past the thumb: pinches that start near a fist are ignored. */
   private lastFistT = -Infinity;
   private pinchStartT = -1e9;
+  private aim = new PalmAim();
+  private steady = new Steady();
+  /** Screen width / height, so the steadiness circle is round. */
+  screenAspect = 16 / 9;
   private get nearFist() { return this.pinchStartT - this.lastFistT < FIST_GUARD_MS; }
 
   constructor(public s: Settings) {}
 
   /** Engine 0..1 → screen 0..1 with an edge margin so corners are reachable without leaving the camera. */
-  static edge(v: number): number {
-    const r = (v - EDGE) / (1 - 2 * EDGE);
+  static edge(v: number, reach = 1): number {
+    const r = 0.5 + ((v - 0.5) * reach) / (1 - 2 * EDGE);
     return r < 0 ? 0 : r > 1 ? 1 : r;
   }
+
+  /** Higher sensitivity = less hand travel: 1 → 0.83x … 6 → 1x … 10 → 1.14x on top of the engine's own zone scaling. */
+  private get reach() { return 1 + (this.s.sensitivity - 6) * REACH_PER_STEP; }
+  private toScreen(v: number) { return DesktopMapper.edge(v, this.reach); }
+
+  /** Dead-zone radius (screen height fraction) from the steadiness setting: 1 → 0.18 %, 5 → 0.5 %, 10 → 0.9 %. */
+  private get steadyR() { return 0.001 + this.s.smoothing * 0.0008; }
 
   /** Wheel units per palm length of fist travel (slow speed), from the scroll-speed setting. */
   private get scrollBase() { return 240 + this.s.scrollSpeed * 72; } // 1 → 312, 5 → 600, 10 → 960
@@ -80,7 +90,7 @@ export class DesktopMapper {
   /**
    * One camera frame. `hand` is the primary hand's palm (null when no hand), `fist` the engine's debounced fist pose.
    */
-  map(events: EngineEvent[], now: number, hand: HandSample | null = null, fistPose = false): MapperOut {
+  map(events: EngineEvent[], now: number, hand: HandSample | null = null, fistPose = false, closure = 0): MapperOut {
     const actions: InputAction[] = [], cues: string[] = [];
     const g = this.s.gestures;
 
@@ -93,20 +103,25 @@ export class DesktopMapper {
     if (curled && this.fist.active) this.lastFistT = now;
     const holding = g.scroll && !this.dragging && !this.pending && (fistPose || (this.fist.active && curled));
     this.fistDebounce = holding ? this.fistDebounce + 1 : 0;
-    const units = this.fist.update(hand, this.fistDebounce >= 2 || (this.fist.active && holding), { base: this.scrollBase, natural: this.s.naturalScroll });
-    if (units) actions.push({ t: 'scroll', dx: 0, dy: units });
+    const w = this.fist.update(hand, this.fistDebounce >= 2 || (this.fist.active && holding), { base: this.scrollBase, natural: this.s.naturalScroll });
+    if (w.dx || w.dy) actions.push({ t: 'scroll', dx: w.dx, dy: w.dy });
     if (!wasFist && this.fist.active) cues.push('grab');
+
+    // --- Palm aim: frozen while the hand is busy (closing a pinch, dragging, scrolling) so clicks land where aimed.
+    const busy = this.fist.active || fistPose || curled || this.dragging || !!this.pending || closure > 0.45;
+    const off = this.s.palmAim ? this.aim.update(hand, busy, AIM_GAIN) : (this.aim.reset(), this.aim.offset);
+
     if (wasFist && !this.fist.active) {
       cues.push('release');
-      this.glide = { ox: this.lastMove.x - DesktopMapper.edge(this.engineXY.x), oy: this.lastMove.y - DesktopMapper.edge(this.engineXY.y), t: now };
+      this.glide = { ox: this.lastMove.x - clamp01(this.toScreen(this.engineXY.x) + off.x), oy: this.lastMove.y - clamp01(this.toScreen(this.engineXY.y) + off.y), t: now };
     }
 
     // --- Flick, from palm velocity (flat hand, not while pinching, dragging or scrolling).
-    if (g.swipe && this.s.swipeAction !== 'off') {
+    if (g.swipe) {
       const blocked = this.fist.active || fistPose || this.dragging || !!this.pending || events.some((e) => e.type === 'pinchstart');
       const dir = this.flick.update(hand, blocked, true, { sensitivity: (this.s.sensitivity - 1) / 9 });
       if (dir) {
-        const combo = SWIPES[this.s.swipeAction][dir];
+        const combo = flickCombo(this.s.flicks, this.s.flickCustom, dir);
         if (combo) { actions.push({ t: 'keys', combo }); cues.push('swipe-' + dir); }
       }
     }
@@ -114,12 +129,15 @@ export class DesktopMapper {
     const move = (x: number, y: number, force = false) => {
       this.engineXY = { x, y };
       if (this.fist.active && !force) return; // cursor stays parked while scrolling, so the wheel goes to that window
-      let sx = DesktopMapper.edge(x), sy = DesktopMapper.edge(y);
+      let sx = clamp01(this.toScreen(x) + off.x), sy = clamp01(this.toScreen(y) + off.y);
       if (this.glide) {
         const k = Math.exp(-(now - this.glide.t) / 220);
         if (k < 0.02) this.glide = null;
         else { sx = clamp01(sx + this.glide.ox * k); sy = clamp01(sy + this.glide.oy * k); }
       }
+      // Steadiness: tremor inside a small circle is ignored. Not while gliding back from a scroll (it is already smooth).
+      if (this.glide) this.steady.set(sx, sy);
+      else ({ x: sx, y: sy } = this.steady.apply(sx, sy, this.steadyR, this.screenAspect));
       if (force || Math.abs(sx - this.lastMove.x) > 1e-4 || Math.abs(sy - this.lastMove.y) > 1e-4) {
         actions.push({ t: 'move', x: sx, y: sy });
         this.lastMove = { x: sx, y: sy };
@@ -145,6 +163,7 @@ export class DesktopMapper {
         case 'handfound':
           this.fist.stop();
           this.glide = null;
+          this.steady.reset();
           move(e.x, e.y, true);
           cues.push('found');
           break;
@@ -153,6 +172,8 @@ export class DesktopMapper {
           this.endDrag(actions);
           this.fist.stop();
           this.flick.reset();
+          this.aim.reset();
+          this.steady.reset();
           cues.push('lost');
           break;
         case 'pinchstart':
@@ -228,7 +249,7 @@ export class DesktopMapper {
   /** Call every animation frame: emits fling momentum after a fist scroll. */
   tick(now: number): InputAction[] {
     const u = this.fist.glide(now);
-    return u ? [{ t: 'scroll', dx: 0, dy: u }] : [];
+    return u.dx || u.dy ? [{ t: 'scroll', dx: u.dx, dy: u.dy }] : [];
   }
 
   /** Stop everything (pause, hand lost, settings change). */
@@ -238,6 +259,8 @@ export class DesktopMapper {
     this.endDrag(a);
     this.fist.stop();
     this.flick.reset();
+    this.aim.reset();
+    this.steady.reset();
     this.glide = null;
     this.zoomAcc = 0;
     return a;
@@ -255,6 +278,8 @@ export function engineOptions(s: Settings, supported: Record<string, unknown>): 
     swipe: false,
     palmScroll: false,
     twoHand: false,
+    // Smaller hand box than the web library (2.8 palm lengths tall): a short, comfortable move crosses the screen.
+    zone: { adaptive: true, scale: 2.1, recenter: 0.15 },
   };
   if ('sensitivity' in supported) o.sensitivity = (s.sensitivity - 1) / 9;
   else o.zone = { adaptive: true, scale: 5 * Math.pow(0.84, s.sensitivity - 1), recenter: 0.12 };

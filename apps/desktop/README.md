@@ -8,13 +8,13 @@ Windows first. macOS and Linux build and run, but their OS input backends (CGEve
 
 | Hand | Does |
 | --- | --- |
-| Move your hand | Moves the real cursor. Small movements go a long way; the corners are reachable without leaving the camera. |
+| Move or tilt your palm | Moves the real cursor. Small movements go a long way, and tilting the palm aims it like a flashlight, so the corners are a small turn away. A resting hand's natural shake is ignored. |
 | Index + thumb, tap | Left click. Tap twice for a double-click. Fires at 85% closed by default, so the tips don't need to touch. |
 | Index + thumb, hold and move | Drag: select text, move windows, drag files. A shaky pinch stays a click. |
 | Middle + thumb, tap | Right click |
 | Pinky + thumb, move up / down | Zoom in / out (Ctrl + wheel) in browsers, maps, image viewers, Office |
-| Fist, move up / down | Scroll: the page follows your fist like a touchscreen, faster moves go further, open your hand to let it glide. The cursor stays parked so the scroll goes to that window. |
-| Flick with a flat hand | Arrow keys, back / forward, switch desktops, or media keys (your choice). Fires mid-stroke; bringing the hand back doesn't count. |
+| Fist, move any direction | Scroll up, down or sideways: the page follows your fist like a touchscreen (a mostly up/down move stays up/down), faster moves go further, open your hand to let it glide. The cursor stays parked so the scroll goes to that window. |
+| Flick with a flat hand | A shortcut per direction: pick from ~35 (arrows, back / forward, next tab, Alt+Tab, task view, show desktop, copy / paste, media…) or type your own, like `Ctrl + Shift + T`. Fires mid-stroke; bringing the hand back doesn't count. |
 | Relaxed or open hand | Only moves the cursor. Nothing clicks or scrolls. Pinches that start as a fist opens are ignored. |
 | Near minimize / maximize / close | The cursor sticks to the button so a pinch lands (switchable) |
 
@@ -22,7 +22,7 @@ Windows first. macOS and Linux build and run, but their OS input backends (CGEve
 
 ## Settings
 
-Sensitivity (how far your hand travels to cross the screen), steadiness, how closed a pinch must be to click, scroll speed and direction, each gesture on/off, what a flick does, click sounds and volume, the glow around the cursor, camera, tracking mode (one hand, two hands, battery saver), left/right/either hand, which screen, start with Windows. The panel shows a live closure meter for index, middle and pinky with the click line drawn on it, so you can see exactly why a pinch did or didn't fire.
+Sensitivity (how far your hand travels to cross the screen), steadiness, how closed a pinch must be to click, scroll speed and direction, each gesture on/off, tilt to aim, a shortcut for each flick direction, click sounds and volume, the glow around the cursor, camera, tracking mode, left/right/either hand (the other hand is then ignored completely), which screen, start with Windows. The panel shows a live closure meter for index, middle and pinky with the click line drawn on it, so you can see exactly why a pinch did or didn't fire.
 
 ## How it works
 

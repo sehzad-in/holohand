@@ -8,6 +8,7 @@ import { loadTracker, type Tracker } from 'holohand/tracker';
 import type { HandInput } from 'holohand/types';
 import { DesktopMapper, engineOptions, type EngineEvent } from './mapper';
 import { palmSample } from './hand-gestures';
+import { filterHands } from './hands';
 import { Sounds } from './sounds';
 import type { DesktopApi } from '../preload/preload';
 import type { InputAction, PerfMode, Settings, Telemetry } from '../shared/types';
@@ -36,6 +37,9 @@ let gestureLabel = '';
 let gestureUntil = 0;
 let lastHands: HandInput[] = [];
 let status: Telemetry['status'] = 'loading';
+let retryTimer = 0;
+let retryN = 0;
+let lastBeat = 0;
 let statusMsg = '';
 const sounds = new Sounds();
 
@@ -188,25 +192,24 @@ function cue(name: string) {
   }
 }
 
-function filterHands(hands: HandInput[]): HandInput[] {
-  if (settings.hand === 'auto' || hands.length === 0) return hands;
-  // MediaPipe labels handedness as if the image were mirrored; raw webcam frames are not, so labels swap.
-  const want = settings.hand === 'right' ? 'Left' : 'Right';
-  const f = hands.filter((h) => h.handedness === want);
-  return f.length ? f : hands.length === 1 ? hands : [];
-}
+/** Hands the tracker must look for. One is cheapest, but a chosen hand needs two, or the other hand can hog it. */
+const trackHands = (s: Settings) => (s.hand === 'auto' ? CAPTURE[s.performance].hands : 2);
 
 function process(hands: HandInput[], t: number) {
-  hands = filterHands(hands);
+  hands = filterHands(hands, settings.hand);
+  if (hands.length > 1) hands = [hands.reduce((a, b) => ((b.score ?? 0) > (a.score ?? 0) ? b : a))];
   lastHands = hands;
   const events = engine.update(hands, t) as unknown as EngineEvent[];
   const palm = hands.length ? palmSample(hands[0].landmarks, t, engine.o.aspect) : null;
-  const { actions, cues } = mapper.map(events, t, palm, engine.state.pose === 'fist');
+  const st = engine.state as unknown as { fingers?: number[]; pinch?: number };
+  const closure = Math.max(...(st.fingers || [st.pinch || 0]));
+  const { actions, cues } = mapper.map(events, t, palm, engine.state.pose === 'fist', closure);
   for (const e of events) {
     if (e.type === 'handfound') cur.visible = true;
     if (e.type === 'handlost') cur.visible = false;
   }
   if (engine.state.hands > 0) cur.visible = true;
+  if (t - lastBeat > 400) { lastBeat = t; api.alive(); }
   send(actions);
   for (const c of cues) cue(c);
   if (t - lastTelemetry > 45) {
@@ -239,16 +242,53 @@ function setStatus(s: Telemetry['status'], msg = '') {
   telemetry();
 }
 
+/** Try the camera again later: 1 s, 2 s, 4 s … up to 30 s. A plugged-in camera or waking up retries at once. */
+function retryCamera() {
+  clearTimeout(retryTimer);
+  if (!settings.enabled) return;
+  const delay = Math.min(30_000, 1000 * 2 ** retryN++);
+  retryTimer = window.setTimeout(() => { if (settings.enabled && !running) startCamera(); }, delay);
+}
+
+/** The stream died under us (unplugged, another app grabbed it, sleep): stop cleanly and keep trying. */
+function cameraLost(msg: string) {
+  if (!running) return;
+  running = false;
+  generation++;
+  stream?.getTracks().forEach((t) => t.stop());
+  stream = null;
+  engine?.reset();
+  send(mapper?.reset() || []);
+  api.release();
+  cur.visible = false;
+  lastHands = [];
+  setStatus('nocamera', msg);
+  retryCamera();
+}
+
+navigator.mediaDevices.addEventListener('devicechange', () => {
+  if (settings?.enabled && !running) { retryN = 0; clearTimeout(retryTimer); startCamera(); }
+});
+api.onCameraRestart(() => {
+  if (!settings?.enabled) return;
+  retryN = 0;
+  clearTimeout(retryTimer);
+  if (running) stopCamera(true);
+  startCamera();
+});
+
 async function startCamera() {
+  clearTimeout(retryTimer);
   const gen = ++generation;
   const cap = CAPTURE[settings.performance];
   setStatus('loading', 'Waking up hand tracking…');
   try {
-    if (!tracker || trackerHands !== cap.hands) {
+    const want = trackHands(settings);
+    if (!tracker || trackerHands !== want) {
       tracker?.close();
       const info = await api.info();
-      tracker = await loadTracker({ assetsBase: new URL('./mediapipe/', location.href).href, numHands: cap.hands, delegate: info.delegate || undefined });
-      trackerHands = cap.hands;
+      tracker = await loadTracker({ assetsBase: new URL('./mediapipe/', location.href).href, numHands: want, delegate: info.delegate || undefined });
+      trackerHands = want;
     }
     const s = await navigator.mediaDevices.getUserMedia({
       audio: false,
@@ -260,18 +300,24 @@ async function startCamera() {
     if (gen !== generation) { s.getTracks().forEach((t) => t.stop()); return; }
     stream = s;
   } catch (e) {
+    if (gen !== generation) return;
     const name = (e as Error).name;
     if (name === 'NotAllowedError') setStatus('denied', 'Camera blocked. On Windows: Settings → Privacy & security → Camera → allow desktop apps.');
-    else if (name === 'NotFoundError' || name === 'OverconstrainedError') setStatus('nocamera', 'No camera found. Plug one in or pick another in Settings.');
-    else setStatus('error', String((e as Error).message || e));
+    else if (name === 'NotFoundError' || name === 'OverconstrainedError') { setStatus('nocamera', 'No camera found. Plug one in or pick another in Settings. Trying again…'); retryCamera(); }
+    else if (name === 'NotReadableError' || name === 'TrackStartError' || name === 'AbortError') { setStatus('nocamera', 'The camera is in use by another app (Zoom, Teams, Camera…). Close it and HoloHand picks it up again.'); retryCamera(); }
+    else { setStatus('error', 'The camera could not start. Trying again…'); console.error(e); retryCamera(); }
     return;
   }
   const track = stream.getVideoTracks()[0];
+  track.addEventListener('ended', () => { if (gen === generation) cameraLost('Camera disconnected. Reconnecting…'); });
+  retryN = 0;
   const ts = track.getSettings();
   engine.setOptions({ aspect: (ts.width || 4) / (ts.height || 3) } as never);
   running = true;
   setStatus('running');
-  loop(gen, track).catch((e) => setStatus('error', String(e)));
+  loop(gen, track)
+    .then(() => { if (gen === generation && running) cameraLost('Camera stopped sending pictures. Reconnecting…'); })
+    .catch((e) => { console.error(e); if (gen === generation) cameraLost('Camera stopped. Reconnecting…'); });
 }
 
 /** Reads frames straight from the camera track: keeps full speed even when no window is visible. */
@@ -313,7 +359,8 @@ function detect(src: HTMLVideoElement) {
   process(hands, t);
 }
 
-function stopCamera() {
+function stopCamera(restarting = false) {
+  clearTimeout(retryTimer);
   running = false;
   generation++;
   stream?.getTracks().forEach((t) => t.stop());
@@ -323,7 +370,7 @@ function stopCamera() {
   api.release();
   cur.visible = false;
   lastHands = [];
-  setStatus('paused');
+  if (!restarting) setStatus('paused');
 }
 
 function applySettings(next: Settings, first = false) {
@@ -335,20 +382,21 @@ function applySettings(next: Settings, first = false) {
     engine = new GestureEngine({ ...defaultEngineOptions, ...(engineOptions(next, defaultEngineOptions as never) as object) });
     engine.screenAspect = screen.width / screen.height;
     mapper = new DesktopMapper(next);
+    mapper.screenAspect = engine.screenAspect;
   } else {
     engine.setOptions(engineOptions(next, defaultEngineOptions as never) as never);
     mapper.s = next;
   }
-  const camChanged = prev && (prev.cameraId !== next.cameraId || prev.performance !== next.performance);
+  const camChanged = prev && (prev.cameraId !== next.cameraId || prev.performance !== next.performance || trackHands(prev) !== trackHands(next));
   if (!first && prev && prev.enabled !== next.enabled) sounds.play(next.enabled ? 'toggle-on' : 'toggle-off');
   if (next.enabled && (!running || camChanged)) {
-    if (running) stopCamera();
+    if (running) stopCamera(true);
     startCamera();
   } else if (!next.enabled && running) stopCamera();
   else if (!next.enabled) setStatus('paused');
 }
 
-addEventListener('resize', () => { if (engine) engine.screenAspect = innerWidth / innerHeight; });
+addEventListener('resize', () => { if (engine) engine.screenAspect = mapper.screenAspect = innerWidth / innerHeight; });
 
 api.onSettings((s) => applySettings(s));
 api.getSettings().then((s) => applySettings(s, true));
