@@ -11,6 +11,36 @@ export interface InputBackend {
   wheel(dx: number, dy: number): void;
   zoom(steps: number): void;
   keys(combo: string[]): void;
+  /** Small click targets near a physical point (e.g. window caption buttons) that the cursor should stick to. */
+  targets?(px: number, py: number): Rect[];
+  /** Our own windows (the overlay) are never targets. */
+  ignoreWindow?(hwnd: number): void;
+}
+
+export interface Rect { x: number; y: number; w: number; h: number }
+
+/**
+ * Sticky targets: near a small button the cursor locks onto its centre, so a slightly shaky pinch still lands.
+ * Hysteresis: once stuck, the hand has to move clearly away before the cursor lets go.
+ */
+export class Snapper {
+  private stuck: { cx: number; cy: number; r: number } | null = null;
+  constructor(public find: (px: number, py: number) => Rect[], public enabled = true) {}
+  apply(px: number, py: number): { x: number; y: number } {
+    if (!this.enabled) { this.stuck = null; return { x: px, y: py }; }
+    let best: { cx: number; cy: number; r: number; d: number } | null = null;
+    for (const r of this.find(px, py)) {
+      const cx = r.x + r.w / 2, cy = r.y + r.h / 2;
+      // Catch radius: the button itself plus a generous margin, more below than above (the screen edge is above).
+      const rad = Math.max(r.w, r.h) * 0.8 + 14;
+      const d = Math.hypot(px - cx, (py - cy) * (py < cy ? 1.6 : 1));
+      if (d < rad && (!best || d < best.d)) best = { cx, cy, r: rad, d };
+    }
+    if (best) { this.stuck = best; return { x: best.cx, y: best.cy }; }
+    if (this.stuck && Math.hypot(px - this.stuck.cx, py - this.stuck.cy) < this.stuck.r * 1.6) return { x: this.stuck.cx, y: this.stuck.cy };
+    this.stuck = null;
+    return { x: px, y: py };
+  }
 }
 
 /** Writes every action as a JSON line. Used by tests and on platforms without a native backend yet. */
@@ -48,13 +78,18 @@ export interface DisplayRect { x: number; y: number; width: number; height: numb
 export class InputRouter {
   private held = new Set<MouseButton>();
   private acc = { x: 0, y: 0 };
-  constructor(public backend: InputBackend, public display: () => DisplayRect, public toPhysical: (x: number, y: number) => { x: number; y: number } = (x, y) => ({ x, y })) {}
+  snapper: Snapper;
+  constructor(public backend: InputBackend, public display: () => DisplayRect, public toPhysical: (x: number, y: number) => { x: number; y: number } = (x, y) => ({ x, y })) {
+    this.snapper = new Snapper((x, y) => backend.targets?.(x, y) ?? []);
+  }
 
   apply(a: InputAction): void {
     switch (a.t) {
       case 'move': {
         const d = this.display();
-        const p = this.toPhysical(d.x + clamp01(a.x) * (d.width - 1), d.y + clamp01(a.y) * (d.height - 1));
+        const raw = this.toPhysical(d.x + clamp01(a.x) * (d.width - 1), d.y + clamp01(a.y) * (d.height - 1));
+        // Never snap mid-drag: dragging a window by its title bar must stay smooth.
+        const p = this.held.size ? raw : this.snapper.apply(raw.x, raw.y);
         this.backend.moveTo(Math.round(p.x), Math.round(p.y));
         break;
       }

@@ -2,7 +2,7 @@
  * Windows OS input via user32 SendInput (koffi FFI, prebuilt, no compiler needed).
  * Moves are absolute over the whole virtual desktop, so multi-monitor setups work.
  */
-import type { InputBackend } from './input';
+import type { InputBackend, Rect } from './input';
 import type { MouseButton } from '../shared/types';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -23,6 +23,62 @@ export function createWindowsBackend(koffi: any): InputBackend {
   const GetSystemMetrics = user32.func('__stdcall', 'GetSystemMetrics', 'int32', ['int32']);
   const SIZE = koffi.sizeof(INPUT);
 
+  // --- Snap targets: caption buttons (minimize / maximize / close) of the window under the cursor.
+  const POINT = koffi.struct('HH_POINT2', { x: 'int32', y: 'int32' });
+  const RECT = koffi.struct('HH_RECT', { left: 'int32', top: 'int32', right: 'int32', bottom: 'int32' });
+  const WindowFromPoint = user32.func('__stdcall', 'WindowFromPoint', 'intptr_t', [POINT]);
+  const GetAncestor = user32.func('__stdcall', 'GetAncestor', 'intptr_t', ['intptr_t', 'uint32']);
+  const GetWindowRect = user32.func('__stdcall', 'GetWindowRect', 'bool', ['intptr_t', koffi.out(koffi.pointer(RECT))]);
+  const GetWindowLongPtrW = user32.func('__stdcall', 'GetWindowLongPtrW', 'intptr_t', ['intptr_t', 'int32']);
+  const GetClassNameW = user32.func('__stdcall', 'GetClassNameW', 'int32', ['intptr_t', 'void *', 'int32']);
+  const IsZoomed = user32.func('__stdcall', 'IsZoomed', 'bool', ['intptr_t']);
+  let GetDpiForWindow: ((h: number) => number) | null = null;
+  try { GetDpiForWindow = user32.func('__stdcall', 'GetDpiForWindow', 'uint32', ['intptr_t']); } catch { /* Windows < 10 */ }
+  let DwmGetWindowAttribute: ((h: number, a: number, r: object, n: number) => number) | null = null;
+  try {
+    const dwm = koffi.load('dwmapi.dll');
+    DwmGetWindowAttribute = dwm.func('__stdcall', 'DwmGetWindowAttribute', 'int32', ['intptr_t', 'uint32', koffi.out(koffi.pointer(RECT)), 'uint32']);
+  } catch { /* no DWM */ }
+  const SKIP_CLASSES = new Set(['Shell_TrayWnd', 'Shell_SecondaryTrayWnd', 'Progman', 'WorkerW', 'Windows.UI.Core.CoreWindow']);
+  const ignored = new Set<number>();
+  let cache: { hwnd: number; t: number; rects: Rect[] } = { hwnd: 0, t: 0, rects: [] };
+
+  const captionButtons = (px: number, py: number): Rect[] => {
+    const child = Number(WindowFromPoint({ x: Math.round(px), y: Math.round(py) }));
+    if (!child) return [];
+    const hwnd = Number(GetAncestor(child, 2 /* GA_ROOT */));
+    if (!hwnd || ignored.has(hwnd)) return [];
+    const now = Date.now();
+    if (cache.hwnd === hwnd && now - cache.t < 250) return cache.rects;
+    let rects: Rect[] = [];
+    const style = Number(GetWindowLongPtrW(hwnd, -16));
+    const buf = Buffer.alloc(512);
+    const n = GetClassNameW(hwnd, buf, 256);
+    const cls = buf.toString('utf16le', 0, Math.max(0, n) * 2);
+    if ((style & 0x00080000) /* WS_SYSMENU */ && !SKIP_CLASSES.has(cls)) {
+      const scale = (GetDpiForWindow?.(hwnd) || 96) / 96;
+      const wr: Record<string, number> = { left: 0, top: 0, right: 0, bottom: 0 };
+      GetWindowRect(hwnd, wr);
+      const fr: Record<string, number> = { left: wr.left, top: wr.top, right: wr.right, bottom: wr.bottom };
+      DwmGetWindowAttribute?.(hwnd, 9 /* DWMWA_EXTENDED_FRAME_BOUNDS */, fr, 16);
+      const cb: Record<string, number> = { left: 0, top: 0, right: 0, bottom: 0 };
+      const ok = DwmGetWindowAttribute?.(hwnd, 5 /* DWMWA_CAPTION_BUTTON_BOUNDS */, cb, 16) === 0;
+      let bx: number, by: number, bw: number, bh: number;
+      const cw = cb.right - cb.left, ch = cb.bottom - cb.top;
+      if (ok && cw > 90 * scale && cw < 240 * scale && ch > 14 * scale && ch < 64 * scale) {
+        bx = wr.left + cb.left; by = Math.max(fr.top, wr.top + cb.top); bw = cw; bh = ch;
+      } else {
+        // Custom-drawn title bars (Chrome, Edge, VS Code…) put the same three buttons in the top-right corner.
+        bw = 3 * 46 * scale; bh = (IsZoomed(hwnd) ? 30 : 32) * scale; bx = fr.right - bw; by = fr.top;
+      }
+      const w = bw / 3;
+      rects = [0, 1, 2].map((i) => ({ x: bx + i * w, y: by, w, h: bh }));
+    }
+    cache = { hwnd, t: now, rects };
+    return rects;
+  };
+
+
   const MOVE = 0x0001, LDOWN = 0x0002, LUP = 0x0004, RDOWN = 0x0008, RUP = 0x0010, MDOWN = 0x0020, MUP = 0x0040;
   const WHEEL = 0x0800, HWHEEL = 0x1000, VIRTUALDESK = 0x4000, ABSOLUTE = 0x8000;
   const KEYUP = 0x0002, EXTENDED = 0x0001;
@@ -38,6 +94,8 @@ export function createWindowsBackend(koffi: any): InputBackend {
 
   return {
     name: 'windows-sendinput',
+    targets: captionButtons,
+    ignoreWindow(h: number) { ignored.add(h); },
     moveTo(px, py) {
       // Physical pixels over the virtual desktop → 0..65535.
       const vx = GetSystemMetrics(76), vy = GetSystemMetrics(77), vw = GetSystemMetrics(78), vh = GetSystemMetrics(79);

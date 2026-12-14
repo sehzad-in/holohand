@@ -66,32 +66,9 @@ describe('DesktopMapper', () => {
     for (const a of m.map([ev('zoom', { delta: -0.3 })], 400).actions) if (a.t === 'zoom') expect(a.steps).toBeLessThan(0);
   });
 
-  it('palm scroll is vertical, natural by default, and glides after release', () => {
-    const m = new DesktopMapper(S);
-    const a = m.map([ev('scroll', { dx: 0.05, dy: -0.02 })], 0).actions;
-    const s = a.find((x) => x.t === 'scroll') as { dx: number; dy: number };
-    expect(s.dx).toBe(0);
-    expect(s.dy).toBeGreaterThan(0); // hand moves up (dy<0 in engine) → content follows → wheel up
-    m.map([ev('scroll', { dy: -0.02 })], 30);
-    m.map([ev('pose')], 60);
-    expect(m.tick(76).length).toBe(1);
-    const inv = new DesktopMapper(mergeSettings(S, { naturalScroll: false }));
-    const b = inv.map([ev('scroll', { dy: -0.02 })], 0).actions.find((x) => x.t === 'scroll') as { dy: number };
-    expect(b.dy).toBeLessThan(0);
-  });
-
-  it('swipes map to the chosen action, and can be turned off', () => {
-    const run = (swipeAction: typeof S.swipeAction, direction: string) =>
-      new DesktopMapper(mergeSettings(S, { swipeAction })).map([ev('swipe', { direction })], 0).actions;
-    expect(run('arrows', 'left')).toEqual([{ t: 'keys', combo: ['left'] }]);
-    expect(run('history', 'right')).toEqual([{ t: 'keys', combo: ['browserback'] }]);
-    expect(run('desktops', 'left')).toEqual([{ t: 'keys', combo: ['ctrl', 'win', 'right'] }]);
-    expect(run('off', 'left')).toEqual([]);
-  });
-
   it('disabled gestures emit nothing', () => {
     const m = new DesktopMapper(mergeSettings(S, { gestures: { leftClick: false, rightClick: false, zoom: false, scroll: false } as never }));
-    const a = m.map([ev('pinch'), ev('rightclick'), ev('zoom', { delta: 1 }), ev('scroll', { dy: 0.1 })], 0).actions;
+    const a = m.map([ev('pinch'), ev('rightclick'), ev('zoom', { delta: 1 })], 0).actions;
     expect(a.filter((x) => x.t !== 'move')).toEqual([]);
   });
 

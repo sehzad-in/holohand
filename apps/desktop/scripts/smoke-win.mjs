@@ -32,6 +32,8 @@ for (const [fx, fy] of [[0.25, 0.25], [0.5, 0.5], [0.8, 0.7]]) {
 }
 // These must not throw (results depend on what is under the cursor).
 b.wheel(0, 120); b.wheel(0, -120); b.keys(['shift']); b.zoom(0);
+// Window-button lookup must not throw (its result depends on what is on screen).
+console.log('caption buttons under the cursor:', JSON.stringify(b.targets(Math.round(vx + 0.8 * (vw - 1)), Math.round(vy + 0.7 * (vh - 1)))));
 console.log('INPUT struct size', koffi.sizeof('HH_INPUT'), '(expected 40 on x64)');
 if (koffi.sizeof('HH_INPUT') !== 40) bad++;
 process.exit(bad ? 1 : 0);

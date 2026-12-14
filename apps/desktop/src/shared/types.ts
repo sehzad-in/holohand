@@ -22,6 +22,8 @@ export interface Settings {
   /** Click sounds. */
   sounds: boolean;
   volume: number;
+  /** Cursor sticks to window buttons (minimize / maximize / close). */
+  snap: boolean;
   /** Glowing halo around the real cursor. */
   halo: boolean;
   performance: PerfMode;
@@ -47,6 +49,7 @@ export const DEFAULT_SETTINGS: Settings = {
   sounds: true,
   volume: 0.5,
   halo: true,
+  snap: true,
   performance: 'balanced',
   hand: 'auto',
   cameraId: '',

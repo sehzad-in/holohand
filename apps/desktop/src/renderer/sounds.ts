@@ -47,6 +47,7 @@ export class Sounds {
         case 'click': this.blip(1500, 900, 0.045, 0.32); break;
         case 'right-click': this.blip(900, 600, 0.05, 0.3); this.blip(900, 600, 0.05, 0.22, 'sine', 0.06); break;
         case 'drag': this.blip(420, 300, 0.07, 0.3, 'triangle'); break;
+        case 'grab': this.blip(300, 240, 0.06, 0.22, 'triangle'); break;
         case 'zoom': this.blip(700, 1100, 0.06, 0.2, 'triangle'); break;
         case 'found': this.blip(660, 990, 0.09, 0.12); break;
         case 'toggle-on': this.blip(520, 1040, 0.12, 0.25); break;

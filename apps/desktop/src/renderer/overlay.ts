@@ -7,6 +7,7 @@ import { GestureEngine, defaultEngineOptions } from 'holohand/engine';
 import { loadTracker, type Tracker } from 'holohand/tracker';
 import type { HandInput } from 'holohand/types';
 import { DesktopMapper, engineOptions, type EngineEvent } from './mapper';
+import { palmSample } from './hand-gestures';
 import { Sounds } from './sounds';
 import type { DesktopApi } from '../preload/preload';
 import type { InputAction, PerfMode, Settings, Telemetry } from '../shared/types';
@@ -15,7 +16,7 @@ declare global { interface Window { holohand: DesktopApi; __hh?: unknown } }
 const api = window.holohand;
 
 const CAPTURE: Record<PerfMode, { w: number; h: number; fps: number; hands: number }> = {
-  quality: { w: 640, h: 480, fps: 30, hands: 2 },
+  quality: { w: 640, h: 480, fps: 60, hands: 1 },
   balanced: { w: 640, h: 480, fps: 30, hands: 1 },
   battery: { w: 480, h: 360, fps: 15, hands: 1 },
 };
@@ -98,7 +99,7 @@ function drawHalo(now: number) {
     ctx.lineCap = 'round';
     ctx.stroke();
   }
-  if (s?.scrolling) {
+  if (mapper?.fist.active || mapper?.fist.momentum) {
     ctx.fillStyle = col;
     for (const d of [-1, 1]) {
       ctx.beginPath();
@@ -164,6 +165,7 @@ requestAnimationFrame(animate);
 
 // ---------- pipeline ----------
 function cue(name: string) {
+  if (name === 'grab') sounds.play('grab');
   if (['click', 'right-click', 'drag', 'zoom'].includes(name) || name.startsWith('swipe-')) {
     gestureLabel = name;
     gestureUntil = performance.now() + 900;
@@ -185,7 +187,8 @@ function process(hands: HandInput[], t: number) {
   hands = filterHands(hands);
   lastHands = hands;
   const events = engine.update(hands, t) as unknown as EngineEvent[];
-  const { actions, cues } = mapper.map(events, t);
+  const palm = hands.length ? palmSample(hands[0].landmarks, t, engine.o.aspect) : null;
+  const { actions, cues } = mapper.map(events, t, palm, engine.state.pose === 'fist');
   for (const e of events) {
     if (e.type === 'handfound') cur.visible = true;
     if (e.type === 'handlost') cur.visible = false;

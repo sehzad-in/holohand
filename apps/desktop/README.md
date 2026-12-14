@@ -13,9 +13,10 @@ Windows first. macOS and Linux build and run, but their OS input backends (CGEve
 | Index + thumb, hold and move | Drag: select text, move windows, drag files. A shaky pinch stays a click. |
 | Middle + thumb, tap | Right click |
 | Pinky + thumb, move up / down | Zoom in / out (Ctrl + wheel) in browsers, maps, image viewers, Office |
-| Open palm, move up / down | Scroll any window, with momentum when you stop |
-| Flick | Arrow keys, back / forward, switch desktops, or media keys (your choice) |
-| Two hands pinching, stretch | Zoom (Full tracking mode) |
+| Fist, move up / down | Scroll: the page follows your fist like a touchscreen, faster moves go further, open your hand to let it glide. The cursor stays parked so the scroll goes to that window. |
+| Flick with a flat hand | Arrow keys, back / forward, switch desktops, or media keys (your choice). Fires mid-stroke; bringing the hand back doesn't count. |
+| Relaxed or open hand | Only moves the cursor. Nothing clicks or scrolls. Pinches that start as a fist opens are ignored. |
+| Near minimize / maximize / close | The cursor sticks to the button so a pinch lands (switchable) |
 
 `Ctrl + Alt + H` pauses or resumes from anywhere. Closing the window keeps HoloHand in the tray.
 

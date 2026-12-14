@@ -24,7 +24,8 @@ const set = async (k: string, v: unknown) => { settings = await api.setSettings(
 
 function fmt(el: HTMLInputElement) {
   const v = Number(el.value), unit = el.dataset.unit;
-  if (unit === '%') return Math.round(v * 100) + '%';
+  // Volume is stored 0..1, the click threshold 60..97: only scale fractions.
+  if (unit === '%') return (Number(el.max) <= 1 ? Math.round(v * 100) : Math.round(v)) + '%';
   return unit ? `${v}${unit}` : String(v);
 }
 function paintRange(el: HTMLInputElement) {
@@ -97,7 +98,7 @@ const EDGES = '0112233405566778599aabbc9ddeeffgdhhiijjk0h';
 const PAIRS: [number, number][] = [];
 for (let i = 0; i < EDGES.length; i += 2) PAIRS.push([parseInt(EDGES[i], 36), parseInt(EDGES[i + 1], 36)]);
 const TIP_COLOR: Record<number, string> = { 8: '#8ff5e1', 12: '#ffc27a', 20: '#ff8fd8', 4: '#f2eff8' };
-const LABEL: Record<string, string> = { click: 'Click', 'right-click': 'Right click', drag: 'Dragging', zoom: 'Zoom', 'swipe-left': 'Flick ←', 'swipe-right': 'Flick →', 'swipe-up': 'Flick ↑', 'swipe-down': 'Flick ↓' };
+const LABEL: Record<string, string> = { grab: 'Scrolling', click: 'Click', 'right-click': 'Right click', drag: 'Dragging', zoom: 'Zoom', 'swipe-left': 'Flick ←', 'swipe-right': 'Flick →', 'swipe-up': 'Flick ↑', 'swipe-down': 'Flick ↓' };
 const STATUS: Record<Telemetry['status'], string> = { loading: 'Starting', running: 'Tracking', paused: 'Paused', nocamera: 'No camera', denied: 'Camera blocked', error: 'Error' };
 let lastGesture = '';
 
@@ -160,7 +161,7 @@ api.onTelemetry((t) => {
 // ---------- first run ----------
 type Pt = [number, number];
 const BASE: Pt[] = [[50, 92], [36, 84], [26, 74], [19, 64], [14, 55], [38, 56], [35, 40], [33, 30], [32, 21], [50, 54], [50, 36], [50, 25], [50, 15], [61, 56], [63, 40], [64, 30], [65, 22], [71, 61], [75, 49], [77, 41], [79, 34]];
-function handSvg(kind: 'point' | 'index' | 'middle' | 'pinky' | 'open' | 'flick'): string {
+function handSvg(kind: 'point' | 'index' | 'middle' | 'pinky' | 'fist' | 'flick'): string {
   const p = BASE.map((q) => [...q] as Pt);
   const curl = (mcp: number) => { const [x, y] = p[mcp]; p[mcp + 1] = [x + 1, y - 7]; p[mcp + 2] = [x + 3, y - 2]; p[mcp + 3] = [x + 2, y + 3]; };
   const touch = (mcp: number, m: Pt) => {
@@ -169,18 +170,19 @@ function handSvg(kind: 'point' | 'index' | 'middle' | 'pinky' | 'open' | 'flick'
     p[3] = [(p[2][0] + m[0]) / 2 - 2, (p[2][1] + m[1]) / 2 + 2]; p[4] = m;
   };
   if (kind === 'point') { curl(9); curl(13); curl(17); }
+  if (kind === 'fist') { curl(5); curl(9); curl(13); curl(17); p[3] = [30, 66]; p[4] = [40, 62]; }
   if (kind === 'index') touch(5, [24, 42]);
   if (kind === 'middle') touch(9, [33, 44]);
   if (kind === 'pinky') touch(17, [50, 62]);
   const hi: Record<string, number[]> = { index: [4, 8], middle: [4, 12], pinky: [4, 20], point: [8] };
-  const col: Record<string, string> = { index: '#8ff5e1', middle: '#ffc27a', pinky: '#ff8fd8', point: '#8ff5e1', open: '#9db2ff', flick: '#e59cff' };
+  const col: Record<string, string> = { index: '#8ff5e1', middle: '#ffc27a', pinky: '#ff8fd8', point: '#8ff5e1', fist: '#9db2ff', flick: '#e59cff' };
   const lines = PAIRS.map(([a, b]) => `M${p[a][0]} ${p[a][1]}L${p[b][0]} ${p[b][1]}`).join('');
   const dots = (hi[kind] || []).map((i) => `<circle cx="${p[i][0]}" cy="${p[i][1]}" r="5" fill="${col[kind]}"/>`).join('');
   const extra = kind === 'flick' ? `<path d="M8 30h22M8 30l6-5M8 30l6 5" stroke="${col.flick}" stroke-width="4" fill="none" stroke-linecap="round"/>`
-    : kind === 'open' ? `<path d="M90 40v26M90 40l-5 6M90 40l5 6M90 66l-5-6M90 66l5-6" stroke="${col.open}" stroke-width="3.4" fill="none" stroke-linecap="round"/>` : '';
+    : kind === 'fist' ? `<path d="M90 40v26M90 40l-5 6M90 40l5 6M90 66l-5-6M90 66l5-6" stroke="${col.open}" stroke-width="3.4" fill="none" stroke-linecap="round"/>` : '';
   return `<svg viewBox="0 0 100 100"><path d="${lines}" stroke="rgba(233,222,252,.8)" stroke-width="4.5" stroke-linecap="round" fill="none"/>${dots}${extra}</svg>`;
 }
-const kinds = ['point', 'index', 'middle', 'pinky', 'open', 'flick'] as const;
+const kinds = ['point', 'index', 'middle', 'pinky', 'fist', 'flick'] as const;
 document.querySelectorAll('.cheats i').forEach((el, i) => (el.innerHTML = handSvg(kinds[i])));
 
 $('#welcome-go').addEventListener('click', async () => {

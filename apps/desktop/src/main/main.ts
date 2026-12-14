@@ -90,6 +90,8 @@ function createOverlay() {
   overlay.setIgnoreMouseEvents(true);
   overlay.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
   overlay.once('ready-to-show', () => overlay?.showInactive());
+  const h = overlay.getNativeWindowHandle();
+  router?.backend.ignoreWindow?.(h.length >= 8 ? Number(h.readBigUInt64LE(0)) : h.readUInt32LE(0));
   load(overlay, 'overlay.html');
   overlay.on('closed', () => (overlay = null));
 }
@@ -137,6 +139,7 @@ function apply(patch: Partial<Settings>) {
   const prev = store.data;
   const s = store.update(patch);
   if (!s.enabled) router.releaseAll();
+  router.snapper.enabled = s.snap;
   if (patch.displayId !== undefined && patch.displayId !== prev.displayId) placeOverlay();
   if (patch.launchAtLogin !== undefined && !TEST) app.setLoginItemSettings({ openAtLogin: s.launchAtLogin, args: ['--hidden'] });
   broadcast('settings', s);
@@ -180,6 +183,7 @@ app.whenReady().then(async () => {
   session.defaultSession.setPermissionRequestHandler((wc, perm, cb) => cb(perm === 'media' && own(wc.getURL())));
   session.defaultSession.setPermissionCheckHandler((wc, perm) => perm === 'media' && !!wc && own(wc.getURL()));
 
+  router.snapper.enabled = store.data.snap;
   ipcMain.handle('settings:get', () => store.data);
   ipcMain.handle('settings:set', (_e, patch: Partial<Settings>) => apply(patch));
   ipcMain.handle('app:info', () => ({

@@ -12,7 +12,7 @@ import { makeVideos, videoPath } from '../../../../e2e/synthetic/make-videos.mjs
 
 const APP = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 test.describe.configure({ mode: 'serial' });
-test.beforeAll(async () => { await makeVideos(['pinch-click', 'pinch-curled', 'pinch-drag', 'palm-scroll', 'swipe', 'swipe-lazy', 'right-click', 'pinky-zoom']); });
+test.beforeAll(async () => { await makeVideos(['pinch-click', 'pinch-curled', 'pinch-drag', 'palm-scroll', 'swipe', 'swipe-lazy', 'right-click', 'pinky-zoom', 'fist-scroll', 'fist']); });
 
 async function run(video: string, ms: number, settings: Record<string, unknown> = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'hh-'));
@@ -78,11 +78,19 @@ test('pinch and move → OS drag (button down, move, up)', async () => {
   expect(best).toBeGreaterThan(300);
 });
 
-test('open palm → OS wheel in both directions', async () => {
-  const { actions } = await run('palm-scroll', 8000);
+test('fist + move → OS wheel both ways, cursor parked while scrolling, no clicks', async () => {
+  const { actions } = await run('fist-scroll', 11000);
   const wheels = actions.filter((a) => a.t === 'wheel');
   expect(wheels.some((a) => a.dy > 0)).toBe(true);
   expect(wheels.some((a) => a.dy < 0)).toBe(true);
+  expect(actions.some((a) => a.t === 'click' || a.t === 'down')).toBe(false);
+});
+
+test('open palm and a plain fist do nothing but move the cursor', async () => {
+  const palm = await run('palm-scroll', 7000);
+  expect(palm.actions.filter((a) => a.t !== 'move')).toEqual([]);
+  const fist = await run('fist', 7000);
+  expect(fist.actions.filter((a) => a.t === 'click' || a.t === 'down' || a.t === 'keys')).toEqual([]);
 });
 
 test('flick → swipe key, and pausing sends nothing', async () => {

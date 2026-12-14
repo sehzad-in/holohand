@@ -43,15 +43,16 @@
       <label class="row slider"><span><b>Steadiness</b><small>Higher = calmer cursor, lower = snappier</small></span><input type="range" min="1" max="10" step="1" data-k="smoothing" /><output></output></label>
       <label class="row slider"><span><b>Click when fingers are</b><small>How closed a pinch must be to count</small></span><input type="range" min="60" max="97" step="1" data-k="pinchAt" data-unit="%" /><output></output></label>
       <label class="row slider"><span><b>Scroll speed</b></span><input type="range" min="1" max="10" step="1" data-k="scrollSpeed" /><output></output></label>
-      <label class="row"><span><b>Natural scrolling</b><small>Content follows your hand, like a touchscreen</small></span><button class="switch" role="switch" data-k="naturalScroll"><i></i></button></label>
+      <label class="row"><span><b>Sticky window buttons</b><small>The cursor locks onto minimize, maximize and close so a pinch lands</small></span><button class="switch" role="switch" data-k="snap"><i></i></button></label>
+      <label class="row"><span><b>Natural scrolling</b><small>The page follows your fist, like dragging a touchscreen</small></span><button class="switch" role="switch" data-k="naturalScroll"><i></i></button></label>
 
       <h2>Gestures</h2>
       <label class="row"><span><b>Index + thumb tap</b><small>Left click. Tap twice for a double-click</small></span><button class="switch" role="switch" data-k="gestures.leftClick"><i></i></button></label>
       <label class="row"><span><b>Index + thumb hold and move</b><small>Drag, select text, move windows</small></span><button class="switch" role="switch" data-k="gestures.drag"><i></i></button></label>
       <label class="row"><span><b>Middle + thumb tap</b><small>Right click</small></span><button class="switch" role="switch" data-k="gestures.rightClick"><i></i></button></label>
       <label class="row"><span><b>Pinky + thumb, move up or down</b><small>Zoom in or out (Ctrl + wheel)</small></span><button class="switch" role="switch" data-k="gestures.zoom"><i></i></button></label>
-      <label class="row"><span><b>Open palm and move</b><small>Scroll any window, with momentum</small></span><button class="switch" role="switch" data-k="gestures.scroll"><i></i></button></label>
-      <label class="row"><span><b>Flick</b><small>Quick sideways or up/down flick of the hand</small></span><button class="switch" role="switch" data-k="gestures.swipe"><i></i></button></label>
+      <label class="row"><span><b>Fist, move up or down</b><small>Scroll: the page follows your fist, faster moves go further, open your hand to let it glide</small></span><button class="switch" role="switch" data-k="gestures.scroll"><i></i></button></label>
+      <label class="row"><span><b>Flick</b><small>A quick brush sideways (or up/down) with a flat hand, like swiping a phone</small></span><button class="switch" role="switch" data-k="gestures.swipe"><i></i></button></label>
       <label class="row"><span><b>Flick does</b></span>
         <select data-k="swipeAction">
           <option value="arrows">Arrow keys (slides, photos)</option>
@@ -68,10 +69,10 @@
 
       <h2>Camera</h2>
       <label class="row"><span><b>Camera</b></span><select data-k="cameraId" id="cameras"><option value="">Default camera</option></select></label>
-      <label class="row"><span><b>Tracking</b><small>Smooth uses one hand. Two-hand zoom needs Full</small></span>
+      <label class="row"><span><b>Tracking</b><small>Max frame rate helps if your camera does 60 fps</small></span>
         <select data-k="performance">
           <option value="balanced">Smooth (recommended)</option>
-          <option value="quality">Full, two hands</option>
+          <option value="quality">Max frame rate</option>
           <option value="battery">Battery saver</option>
         </select></label>
       <label class="row"><span><b>Hand</b></span>
@@ -92,13 +93,13 @@
     <div class="card">
       <p class="eyebrow">Welcome to HoloHand</p>
       <h2>Your hand is the mouse now.</h2>
-      <p>Raise one hand, palm toward the camera, about an arm's length away. Small movements go a long way. Everything runs on this computer: the camera picture never leaves it.</p>
+      <p>Raise one hand, palm toward the camera, about an arm's length away. A relaxed hand only moves the cursor; nothing happens until you pinch, make a fist or flick. Everything runs on this computer: the camera picture never leaves it.</p>
       <ul class="cheats">
         <li><i>↖</i><b>Point</b><span>Move the cursor</span></li>
         <li><i>IT</i><b>Index + thumb</b><span>Click, or hold to drag</span></li>
         <li><i>MT</i><b>Middle + thumb</b><span>Right click</span></li>
         <li><i>PT</i><b>Pinky + thumb</b><span>Zoom: move up or down</span></li>
-        <li><i>✋︎</i><b>Open palm</b><span>Scroll</span></li>
+        <li><i>✋︎</i><b>Fist</b><span>Scroll: move up or down</span></li>
         <li><i>⇆</i><b>Flick</b><span>Next / previous</span></li>
       </ul>
       <button class="primary" id="welcome-go">Try it: pinch to click me</button>
