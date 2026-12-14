@@ -26,7 +26,7 @@ export function kf(t, frames) {
 const OPEN = { index: 0, middle: 0, ring: 0, pinky: 0, thumbFold: 0, pinch: 0 };
 const PINCH = { pinch: 1, index: 0.5 };
 const FIST = { index: 1, middle: 1, ring: 1, pinky: 1, thumbFold: 1, pinch: 0 };
-const RELAX = { index: 0.18, middle: 0.22, ring: 0.26, pinky: 0.3, thumbFold: 0.25, pinch: 0 };
+const RELAX = { index: 0.35, middle: 0.45, ring: 0.5, pinky: 0.55, thumbFold: 0.4, pinch: 0 };
 
 export const timelines = {
   /** Hand held still in the middle, one pinch-click per loop. */

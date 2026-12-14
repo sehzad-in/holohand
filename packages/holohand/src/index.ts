@@ -236,6 +236,7 @@ class Controller {
   /** Run one frame of hand detections through the engine and out to the page. */
   process(hands: HandInput[], t: number) {
     this.hands = hands;
+    this.listeners.get('frame')?.forEach((fn) => fn({ hands, t }));
     this.engine.screenAspect = innerWidth / innerHeight;
     const events = this.engine.update(hands, t);
     const tapped = events.some((e) => e.type === 'pinch');
@@ -359,7 +360,7 @@ export function start(options: Partial<HoloHandOptions> = {}): Promise<Status> {
 }
 export function stop(): void { ctl?.stop(); ctl = null; }
 export function toggle(): Promise<Status> { return ctl ? ctl.toggle() : start(); }
-/** Subscribe to a gesture ('pinch', 'swipe', 'twohand', '*', ...). Returns an unsubscribe function. */
+/** Subscribe to a gesture ('pinch', 'swipe', 'twohand', '*', or 'frame' for raw landmarks). Returns an unsubscribe function. */
 export function on(type: string, fn: Listener): () => void {
   if (ctl) return ctl.on(type, fn);
   pending.push([type, fn]);

@@ -35,7 +35,7 @@ export interface EngineOptions {
   debounceFrames: number;
   /** Normalized cursor distance before a pinch becomes a drag. */
   dragThreshold: number;
-  /** Min normalized palm travel for a swipe, and the max time window (ms). */
+  /** Min palm travel for a swipe (in palm lengths), and the max time window (ms). Swipes start from an open palm. */
   swipeDistance: number;
   swipeWindow: number;
   swipeCooldown: number;

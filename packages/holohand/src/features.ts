@@ -10,7 +10,7 @@ export interface HandFeatures {
   palm: number;
   /** Thumb-tip to index-tip distance divided by palm size. */
   pinchRatio: number;
-  /** Per finger (index..pinky): tip-to-wrist distance divided by palm size. ~2 open, ~1 curled. */
+  /** Per finger (index..pinky): tip-to-wrist over PIP-to-wrist distance. ~1.35 straight, <1 curled. */
   ext: number[];
   /** Thumb tip distance from the pinky knuckle divided by palm size (thumb spread). */
   thumbExt: number;
@@ -28,12 +28,8 @@ const dist = (a: Landmark, b: Landmark, aspect: number) =>
 export function features(lm: Landmark[], aspect = 4 / 3): HandFeatures {
   const palm = Math.max(1e-4, dist(lm[WRIST], lm[MIDDLE_MCP], aspect));
   const pinchRatio = dist(lm[THUMB_TIP], lm[INDEX_TIP], aspect) / palm;
-  const ext = TIPS.map((t, i) => {
-    // Use the larger of tip and PIP distance so a finger pointing at the camera still reads as extended-ish.
-    const tip = dist(lm[t], lm[WRIST], aspect);
-    const pip = dist(lm[PIPS[i]], lm[WRIST], aspect);
-    return Math.max(tip, pip * 0.95) / palm;
-  });
+  // Finger extension = tip-to-wrist / PIP-to-wrist. Scale free: ~1.35 straight, <1 curled into the palm.
+  const ext = TIPS.map((t, i) => dist(lm[t], lm[WRIST], aspect) / Math.max(1e-4, dist(lm[PIPS[i]], lm[WRIST], aspect)));
   const thumbExt = dist(lm[THUMB_TIP], lm[PINKY_MCP], aspect) / palm;
   const pc = [WRIST, INDEX_MCP, MIDDLE_MCP, RING_MCP, PINKY_MCP];
   let cx = 0, cy = 0;
@@ -49,13 +45,12 @@ export const clamp = (v: number, lo: number, hi: number) => (v < lo ? lo : v > h
 /** Raw (undebounced) pose classification with a small hysteresis band supplied by the caller. */
 export function classify(f: HandFeatures, pinchThreshold: number): 'pinch' | 'fist' | 'open' | 'point' | 'relaxed' {
   const [i, m, r, p] = f.ext;
-  const curled = (e: number) => e < 1.3;
-  const extended = (e: number) => e > 1.65;
+  const curled = (e: number) => e < 1.05;
   const othersCurled = curled(m) && curled(r) && curled(p);
-  // A fist also brings thumb near index: only treat as pinch when the other fingers are not all curled.
+  // A fist also brings the thumb near the index: only call it a pinch when the other fingers are not all curled.
   if (f.pinchRatio < pinchThreshold && !othersCurled) return 'pinch';
   if (othersCurled && curled(i)) return 'fist';
-  if (extended(i) && othersCurled) return 'point';
-  if (extended(i) && extended(m) && extended(r) && extended(p) && f.thumbExt > 1.0 && f.pinchRatio > 0.7) return 'open';
+  if (i > 1.2 && othersCurled) return 'point';
+  if (i > 1.25 && m > 1.25 && r > 1.25 && p > 1.22 && f.thumbExt > 1.55 && f.pinchRatio > 0.85) return 'open';
   return 'relaxed';
 }

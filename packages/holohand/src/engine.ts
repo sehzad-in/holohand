@@ -8,8 +8,8 @@ export const defaultEngineOptions: EngineOptions = {
   pinchExit: 0.52,
   debounceFrames: 2,
   dragThreshold: 0.025,
-  swipeDistance: 1.8,
-  swipeWindow: 320,
+  swipeDistance: 1.3,
+  swipeWindow: 400,
   swipeCooldown: 700,
   scrollGain: 2.2,
   smoothing: { minCutoff: 1.4, beta: 6 },
@@ -25,10 +25,14 @@ const TAP_MAX_MS = 1200;
 const LOCK_MS = 170;
 const LOCK_BREAK = 0.05;
 const PRESS_LOOKBACK_MS = 140;
+const DRAG_MIN_MS = 180;
+const SWIPE_MIN_SPEED = 4.5; // palm lengths per second
+const RETURN_MS = 1300;
+const OPPOSITE: Record<string, string> = { left: 'right', right: 'left', up: 'down', down: 'up' };
 const SCROLL_MAX_SPEED = 1.6; // frame-heights per second; faster motion is treated as a swipe, not a scroll
 const DEFAULT_CX = 0.5, DEFAULT_CY = 0.42;
 
-interface Sample { t: number; x: number; y: number }
+interface Sample { t: number; x: number; y: number; open?: boolean }
 
 /**
  * Pure, deterministic gesture state machine. Feed it MediaPipe landmarks plus a timestamp,
@@ -57,6 +61,8 @@ export class GestureEngine {
   private ly = 0;
   private hist: Sample[] = [];
   private trail: Sample[] = [];
+  private pin: { x: number; y: number } | null = null;
+  private lastSwipe: { t: number; dir: string } | null = null;
   private cooldownUntil = 0;
   private prevPalm: Sample | null = null;
   private two: { d0: number; a0: number } | null = null;
@@ -86,6 +92,7 @@ export class GestureEngine {
     this.hist = [];
     this.prevPalm = null;
     this.trail = [];
+    this.pin = null;
     this.cand = 'none';
     this.candN = 0;
     this.fx.reset();
@@ -191,6 +198,22 @@ export class GestureEngine {
     if (this.candN >= this.o.debounceFrames || prev === 'none') pose = this.cand;
     s.pinch = clamp((1.1 - f.pinchRatio) / (1.1 - this.o.pinchEnter), 0, 1);
 
+    // --- Palm scroll mode pins the cursor; the zone follows the hand so leaving the mode causes no jump.
+    const scrollMode = this.o.palmScroll && pose === 'open' && !this.two && !this.pinchDown;
+    if (scrollMode && !s.scrolling) {
+      const back = this.trail.find((p) => p.t >= t - PRESS_LOOKBACK_MS) || { x: s.x, y: s.y };
+      this.pin = { x: back.x, y: back.y };
+    }
+    s.scrolling = scrollMode;
+    if (scrollMode && this.pin) {
+      x = this.pin.x;
+      y = this.pin.y;
+      if (this.o.zone.adaptive) {
+        z.cx = clamp(ax - (x - 0.5) * w, 0.2, 0.8);
+        z.cy = clamp(ay - (y - 0.5) * z.h, 0.2, 0.8);
+      }
+    }
+
     // --- Click stabilisation: hold the cursor still around pinch transitions.
     if (t < this.lockUntil) {
       if (Math.hypot(x - this.lx, y - this.ly) > LOCK_BREAK) this.lockUntil = 0;
@@ -219,11 +242,13 @@ export class GestureEngine {
         this.lockUntil = t + LOCK_MS;
         out.push({ type: 'pinchstart', x, y });
       } else if (this.pinchDown && pose !== 'pinch') {
-        this.endInteractions(out, true);
+        // Closing into a fist passes through a pinch-like shape: never let that become a click.
+        this.endInteractions(out, pose !== 'fist');
         this.lx = x = s.x; this.ly = y = s.y;
         this.lockUntil = t + LOCK_MS * 0.7;
       } else if (this.pinchDown) {
-        if (!s.dragging && Math.hypot(x - this.sx, y - this.sy) > this.o.dragThreshold) {
+        const moved = Math.hypot(x - this.sx, y - this.sy);
+        if (!s.dragging && moved > this.o.dragThreshold && (t - this.startT > DRAG_MIN_MS || moved > 2.5 * this.o.dragThreshold)) {
           s.dragging = true;
           this.lockUntil = 0;
           out.push({ type: 'dragstart', x: this.sx, y: this.sy, dx: 0, dy: 0 });
@@ -234,11 +259,10 @@ export class GestureEngine {
     s.pinching = this.pinchDown;
 
     // --- Palm scroll + swipe, driven by the palm centre.
-    const pc: Sample = { t, x: mx(f.cx), y: f.cy };
+    const pc: Sample = { t, x: mx(f.cx), y: f.cy, open: pose === 'open' };
     const prevPalm = this.prevPalm;
     this.prevPalm = pc;
     const fast = prevPalm ? Math.hypot((pc.x - prevPalm.x) * aspect, pc.y - prevPalm.y) / (dt / 1000) > SCROLL_MAX_SPEED : false;
-    s.scrolling = this.o.palmScroll && pose === 'open' && !this.two && !this.pinchDown;
     if (s.scrolling && prevPalm && !fast && t >= this.cooldownUntil) {
       const dx = (pc.x - prevPalm.x) / w, dy = (pc.y - prevPalm.y) / z.h;
       if (dx || dy) out.push({ type: 'scroll', x, y, dx: -dx * this.o.scrollGain, dy: -dy * this.o.scrollGain });
@@ -246,17 +270,25 @@ export class GestureEngine {
     if (this.o.swipe && !this.pinchDown && !this.two && raw !== 'fist' && raw !== 'pinch') {
       this.hist.push(pc);
       while (this.hist.length && t - this.hist[0].t > this.o.swipeWindow) this.hist.shift();
-      if (t >= this.cooldownUntil && this.hist.length > 2) {
-        const o0 = this.hist[0];
-        const dx = (pc.x - o0.x) * aspect, dy = pc.y - o0.y;
-        const adx = Math.abs(dx), ady = Math.abs(dy);
+      // Swipes start from an open palm, so fast cursor moves with a relaxed or pointing hand never swipe.
+      if (t >= this.cooldownUntil && this.hist.length > 2 && this.hist[0].open) {
         const need = Math.max(0.16, this.o.swipeDistance * f.palm);
-        const d = Math.max(adx, ady);
-        if (d > need && d > 1.7 * Math.min(adx, ady)) {
-          const direction = adx > ady ? (dx > 0 ? 'right' : 'left') : dy > 0 ? 'down' : 'up';
-          out.push({ type: 'swipe', x, y, direction, velocity: d / ((t - o0.t) / 1000 || 1) });
-          this.cooldownUntil = t + this.o.swipeCooldown;
-          this.hist = [];
+        for (const o0 of this.hist) {
+          const dx = (pc.x - o0.x) * aspect, dy = pc.y - o0.y;
+          const adx = Math.abs(dx), ady = Math.abs(dy), d = Math.max(adx, ady);
+          const speed = d / Math.max(0.03, (t - o0.t) / 1000);
+          if (d > need && speed > SWIPE_MIN_SPEED * f.palm && d > 1.7 * Math.min(adx, ady)) {
+            const direction = adx > ady ? (dx > 0 ? 'right' : 'left') : dy > 0 ? 'down' : 'up';
+            // Ignore the hand's return stroke right after a swipe.
+            const ret = this.lastSwipe && t - this.lastSwipe.t < RETURN_MS && OPPOSITE[direction] === this.lastSwipe.dir;
+            if (!ret) {
+              out.push({ type: 'swipe', x, y, direction, velocity: speed });
+              this.lastSwipe = { t, dir: direction };
+            }
+            this.cooldownUntil = t + this.o.swipeCooldown;
+            this.hist = [];
+            break;
+          }
         }
       }
     } else this.hist = [];
