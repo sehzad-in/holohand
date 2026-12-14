@@ -12,8 +12,9 @@ test('demo: showreel hand grabs a panel and swipes to the next scene', async () 
     await expect(page.locator('#t-pose')).not.toHaveText('waiting');
     // Pinch-drag on the centre panel moves it (pure pointer events in deck.ts).
     await expect.poll(() => page.evaluate(() => parseFloat(getComputedStyle(document.getElementById('grab')!).getPropertyValue('--dx') || '0')), { timeout: 30_000 }).toBeGreaterThan(60);
-    // Open-palm flick -> ArrowRight -> scene 1 (Core).
-    await expect.poll(() => page.evaluate(() => (window as any).__scene), { timeout: 30_000 }).toBe(1);
+    // Open-palm flick -> ArrowRight -> scene 1 (Core). The showreel loops every 15 s; slow CI runners track at
+    // ~5 fps and can miss one loop's flick, so allow three loops.
+    await expect.poll(() => page.evaluate(() => (window as any).__scene), { timeout: 50_000 }).toBe(1);
     expect(errors).toEqual([]);
   } finally {
     await browser.close();

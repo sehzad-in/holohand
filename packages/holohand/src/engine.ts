@@ -83,7 +83,7 @@ export class GestureEngine {
   private flickArmed = 0;
   private prevClose = 0;
   private fistT = -1e9;
-  private gone: (Sample & { palm: number }) | null = null; // where a flat hand was when tracking lost it
+  private gone: { h: Sample[]; palm: number } | null = null; // the stroke a flat hand was making when tracking lost it
 
   constructor(opts: Partial<EngineOptions> = {}) {
     this.o = { ...defaultEngineOptions, ...opts, smoothing: { ...defaultEngineOptions.smoothing, ...opts.smoothing }, zone: { ...defaultEngineOptions.zone, ...opts.zone }, fingers: { ...defaultEngineOptions.fingers, ...opts.fingers } };
@@ -133,8 +133,7 @@ export class GestureEngine {
       if (this.present && this.flickArmed && t - this.lastSeen < 200) this.trySwipe(out, this.hist[this.hist.length - 1], this.flickArmed, 0.6);
       this.flickArmed = 0;
       if (this.present && t - this.lastSeen > LOST_GRACE_MS) {
-        const lastPc = this.hist[this.hist.length - 1];
-        this.gone = lastPc && lastPc.open ? { ...lastPc, palm: this.palmEma } : null;
+        this.gone = this.hist.some((p) => p.open) ? { h: this.hist.slice(), palm: this.palmEma } : null;
         this.endInteractions(out, false);
         if (this.two) this.endTwo(out);
         out.push({ type: 'handlost', x: s.x, y: s.y });
@@ -219,7 +218,8 @@ export class GestureEngine {
 
     // --- Pose with hysteresis (pinch thresholds) + debounce.
     const fo = this.o.fingers;
-    const fin = this.pinchDown ? this.fi : bestFinger(f, [fo.index, fo.middle, false, fo.pinky]);
+    // A real right click keeps the index straight; a hand opening or closing (fist) curls it.
+    const fin = this.pinchDown ? this.fi : bestFinger(f, [fo.index, fo.middle && f.ext[0] > 1.25, false, fo.pinky]);
     const thr = this.pinchDown ? this.exit : this.enter;
     const raw = classify(f, thr, fin);
     if (raw === this.cand) this.candN++;
@@ -228,7 +228,9 @@ export class GestureEngine {
     let pose = prev;
     // A clearly closed pinch doesn't wait for the debounce: at low frame rates every frame is 70 ms of lag.
     // Only when the fingers were already on their way (a one-frame tracking glitch still has to wait).
-    const firm = fin >= 0 && (raw === 'pinch' ? f.close[fin] >= thr + 0.12 && this.prevClose >= thr - 0.25 : this.pinchDown && raw !== 'fist' && f.close[fin] < thr - 0.15);
+    // Releases only skip it when clearly open and not dragging: fast motion blurs the fingers for a frame, and a
+    // dropped drag is far worse than one that ends a frame late.
+    const firm = fin >= 0 && (raw === 'pinch' ? f.close[fin] >= thr + 0.12 && this.prevClose >= thr - 0.25 : this.pinchDown && !s.dragging && raw !== 'fist' && f.close[fin] < 0.3);
     this.prevClose = fin >= 0 ? f.close[fin] : 0;
     if (this.candN >= this.o.debounceFrames || prev === 'none' || firm) pose = this.cand;
     s.fingers = f.close.map((c) => Math.min(1, c));
@@ -271,7 +273,7 @@ export class GestureEngine {
     // --- Pinch → click / drag.
     if (pose !== 'pinch') this.needRelease = false;
     if (!this.two) {
-      if (pose === 'pinch' && !this.pinchDown && !this.needRelease && t - this.fistT > AFTER_FIST_MS) {
+      if (pose === 'pinch' && !this.pinchDown && !this.needRelease && t - this.fistT > Math.max(AFTER_FIST_MS, 3 * dt)) {
         this.pinchDown = true;
         this.startT = t;
         // Retroactive press point: where the cursor was just before the fingers started closing.
@@ -319,9 +321,12 @@ export class GestureEngine {
     // A flick so fast the tracker lost the hand: it vanished on one side and reappeared on the other.
     const g = this.gone;
     this.gone = null;
-    if (found && g && this.o.swipe && t - g.t < 700 && flat(f) && t >= this.cooldownUntil) {
-      this.hist = [g, { ...pc, t: Math.min(t, g.t + 300) }];
-      this.trySwipe(out, this.hist[1], g.palm, 1, x, y);
+    const gl = g && g.h[g.h.length - 1];
+    if (found && g && gl && this.o.swipe && t - gl.t < 900 && flat(f) && t >= this.cooldownUntil) {
+      // Assume the unseen part of the stroke took at most 300 ms.
+      const back = { ...pc, t: Math.min(t, gl.t + 300) };
+      this.hist = [...g.h, back];
+      this.trySwipe(out, back, g.palm, 1, x, y);
       this.hist = [];
     }
     const prevPalm = this.prevPalm;

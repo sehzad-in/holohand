@@ -79,3 +79,26 @@ describe('opening a fist', () => {
     expect(types).toContain('rightclick');
   });
 });
+
+describe('slow machines (CI runners and old laptops track at 4-7 fps)', () => {
+  const every = (name: string, keep: number, off: number) => {
+    const fx = load(name);
+    return { ...fx, frames: fx.frames.filter((_, i) => i % keep === off) };
+  };
+  it('the showreel still grabs, swipes and zooms, with no stray clicks, at a third or a quarter of the frame rate', () => {
+    for (const keep of [2, 3, 4]) for (let off = 0; off < keep; off++) {
+      const r = replay(every('showreel', keep, off), 1);
+      const tag = `every ${keep} from ${off}`;
+      expect(r.count('swipe'), tag).toBeGreaterThanOrEqual(1);
+      expect(r.count('dragstart'), tag).toBeGreaterThanOrEqual(1);
+      expect(r.count('twohandstart'), tag).toBe(1);
+      expect(r.count('pinch'), tag).toBe(0);
+      expect(r.count('rightclick'), tag).toBe(0);
+    }
+  });
+  it('right click still works at half the frame rate', () => {
+    const r = replay(every('right-click', 2, 0), 3);
+    expect(r.count('rightclick')).toBe(3);
+    expect(r.count('pinch')).toBe(0);
+  });
+});

@@ -158,7 +158,7 @@ class Controller {
   private fallback(reason: string): Status {
     this.overlay.showPreview(false);
     this.overlay.coach(null);
-    const msg = reason === 'declined' ? 'No problem: the mouse works as usual. Alt+H tries hands.'
+    const msg = reason === 'declined' ? 'OK, the mouse works. Alt+H tries hands.'
       : reason === 'denied' ? 'Camera blocked. Allow it, then press Alt+H. The mouse still works.'
       : reason === 'busy' ? 'Camera busy in another app. Close it, then press Alt+H.'
       : 'No camera found. Mouse and keyboard still work.';
@@ -231,7 +231,7 @@ class Controller {
       this.perf = 'low';
       const p = PERF.low;
       this.stream?.getVideoTracks()[0]?.applyConstraints({ width: { ideal: p.w }, height: { ideal: p.h } }).catch(() => {});
-      this.overlay.toast('Performance mode on for a smoother experience.');
+      this.overlay.toast('Performance mode on.');
       this.emit('performance', { mode: 'low' });
     }
   }
@@ -283,7 +283,7 @@ class Controller {
         this.cur.x = this.cur.tx = px;
         this.cur.y = this.cur.ty = py;
         this.cur.vx = this.cur.vy = 0;
-        if (o.coach && this.coachStage === 0) { this.coachStage = 1; this.overlay.coach('🤏 Thumb + index to click  ·  thumb + middle to right-click'); }
+        if (o.coach && this.coachStage === 0) { this.coachStage = 1; this.overlay.coach('🤏 Thumb + index: click  ·  thumb + middle: right-click'); }
         break;
       case 'handlost':
         this.visible = false;
@@ -316,7 +316,7 @@ class Controller {
         }
         if (o.coach && this.coachStage === 1) {
           this.coachStage = 2;
-          this.overlay.coach('✋ Open palm to scroll  ·  👋 Flick to swipe  ·  🤙 Thumb + pinky, move up or down to zoom');
+          this.overlay.coach('✋ Open palm: scroll  ·  👋 Flick: swipe  ·  🤙 Thumb + pinky, raise or lower: zoom');
           setTimeout(() => this.coachStage === 2 && (this.overlay.coach(null), (this.coachStage = 3)), 5000);
         }
         break;

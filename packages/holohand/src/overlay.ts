@@ -6,7 +6,7 @@ const PAIRS: number[][] = [];
 for (let i = 0; i < EDGES.length; i += 2) PAIRS.push([parseInt(EDGES[i], 36), parseInt(EDGES[i + 1], 36)]);
 
 const CSS = `
-:host{all:initial;position:fixed;inset:0;z-index:2147483646;pointer-events:none;--hh:#8ff5e1;--hh2:#e59cff;font:13px/1.4 ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;color:#f2eff8}
+:host{all:initial;position:fixed;inset:0;z-index:2147483646;pointer-events:none;--hh:#8ff5e1;--hh2:#e59cff;font:13px/1.4 ui-sans-serif,system-ui,"Segoe UI",sans-serif;color:#f2eff8}
 *{box-sizing:border-box}
 .c{position:fixed;left:0;top:0;width:56px;height:56px;margin:-28px 0 0 -28px;opacity:0;transition:opacity .25s;will-change:transform;filter:drop-shadow(0 0 5px var(--hh)) drop-shadow(0 0 14px var(--hh))}
 .c.on{opacity:1}
