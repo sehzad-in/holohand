@@ -10,6 +10,7 @@ _Last updated 14 December 2026. Version 0.1.0, not yet released._
 | --- | --- | --- |
 | Library (`packages/holohand`) | Done | Vitest, Playwright, typecheck, size budget |
 | Gestures: pinch click, pinch drag, palm scroll, swipe L/R/U/D, point cursor, fist, open palm, two-hand scale + rotate | Done | Each has a Vitest fixture test and a Playwright test on real MediaPipe |
+| Round 3, after your first real-hand test: per-finger pinches (index click, middle right-click, pinky zoom) at 85% closure, curled-finger pinches, forgiving and dropout-proof flicks, sensitivity, less lag, easier edges, tuning panel | Done, needs your hand | New fixtures `pinch-curled`, `right-click`, `pinky-zoom`, `swipe-lazy` (real MediaPipe on the synthetic hand) in `test/gestures-v2.test.ts`; checked in the browser with the fake webcam |
 | API: `start / stop / toggle / on / feed / setOptions / getState`, `holohand:*` DOM events, synthetic pointer/mouse/wheel/key events | Done | Playwright asserts real `click`, `pointer*`, `wheel`, `keydown` reach the page |
 | Hologram cursor, camera preview with skeleton, coach hints, privacy explainer, badge | Done | Playwright + screenshots reviewed |
 | Mouse/keyboard fallback, `Alt+H` toggle, `prefers-reduced-motion` | Done | `e2e/tests/fallback.spec.ts` |
@@ -31,7 +32,7 @@ _Last updated 14 December 2026. Version 0.1.0, not yet released._
 - **Vitest: 22 / 22 passed.** One-Euro filter (4), feature extraction (5), gesture engine (13). The engine tests replay real MediaPipe landmark recordings for each gesture, plus noise, hysteresis, debounce, dropouts, mirroring and feature toggles.
 - **Playwright: 15 / 15 passed** in 44 s. Every camera test runs real MediaPipe in Chromium, fed by a procedurally rendered 3D hand through `--use-file-for-fake-video-capture`.
 - **Typecheck:** clean for the library and the demo.
-- **Size:** `holohand.js` 28.9 KB minified, 11.6 KB gzip, 10.4 KB brotli. Budget is 30 KB.
+- **Size:** `holohand.js` 31.6 KB minified, 12.6 KB gzip, 11.3 KB brotli. Budget is 32 KB (raised from 30 KB for per-finger gestures).
 
 Commands:
 
@@ -47,7 +48,8 @@ pnpm media        # render hero.mp4 (1080p60), hero.webp (README, 60 fps), hero.
 
 ## Known limits
 
-- **Not yet tried with a real webcam and a real hand.** This sandbox has no camera, so all tracking tests use the synthetic hand. Thresholds were tuned on it and on recorded landmarks. Expect to fine-tune `pinchEnter`, swipe speed and the active zone after 10 minutes with a real hand in normal light. This is the first thing to do before launch.
+- **Tuned on one real-hand session (your recording) plus synthetic hands.** Your first test ran at about 13 fps with the demo's 3D scene competing for the GPU; the Light graphics switch and the new frame-rate rules target that, but it is unmeasured on your laptop. Open the Tuning panel (Settings, or add `?debug`) and tell me the numbers you see when a pinch does or doesn't fire.
+- **Previously: not yet tried with a real webcam and a real hand.** This sandbox has no camera, so all tracking tests use the synthetic hand. Thresholds were tuned on it and on recorded landmarks. Expect to fine-tune `pinchEnter`, swipe speed and the active zone after 10 minutes with a real hand in normal light. This is the first thing to do before launch.
 - **Frame rate numbers here are not representative.** Headless Chromium with software WebGL runs the model at about 14 fps on CPU and 3 fps on the "GPU" path. Real laptops with a GPU should be far faster, but that is unmeasured. The README says "targets 30+ fps"; measure it on your laptop before quoting a number in posts.
 - **Browsers:** only Chromium is tested automatically. Firefox, Safari and Edge are expected to work (standard APIs only) but are unverified.
 - **Synthetic events are untrusted.** Pages that check `event.isTrusted`, and actions that browsers reserve for real user gestures (file pickers, fullscreen, some popups, clipboard), won't respond to a pinch.

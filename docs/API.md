@@ -41,13 +41,13 @@ import HoloHand, { GestureEngine } from 'holohand';
 | `cursor` | `true` | Show the hologram cursor. |
 | `synthetic` | `true` | Dispatch pointer/mouse/wheel/key events to the page. |
 | `swipeKeys` | `true` | Swipes press `ArrowLeft/Right/Up/Down`. |
-| `twoHandZoom` | `true` | Two-hand stretch dispatches `wheel` with `ctrlKey` (pinch-zoom convention). |
+| `twoHandZoom` | `true` | Zoom gestures (pinky pinch, two-hand stretch) dispatch `wheel` with `ctrlKey` (pinch-zoom convention). |
 | `magnetic` | `true` | Pull the cursor 30% toward the centre of small clickable elements under it. |
 | `explainer` | `true` | Privacy explainer before asking for the camera. Skipped if permission is already granted. |
 | `coach` | `true` | First-run gesture hints. |
 | `badge` | `false` | "Made with HoloHand" corner badge. |
 | `trail` | `true` | Cursor light trail. Disabled with `prefers-reduced-motion`. |
-| `performance` | `'auto'` | `'quality'` (640×480, up to 60 fps detection), `'balanced'` (640×480 @ 30), `'low'` (480×360 @ 15). `'auto'` starts balanced and drops to low if detection stays under 17 fps. |
+| `performance` | `'auto'` | `'quality'` (640×480, up to 60 fps detection), `'balanced'` (640×480 @ 30), `'low'` (480×360 @ 30). `'auto'` starts at quality and drops to low resolution if detection stays under 17 fps for 3 s. |
 | `color` | `'#8ff5e1'` | Accent colour for cursor and skeleton. |
 | `numHands` | `2` | Hands to track. `1` is a little faster but disables two-hand gestures. |
 | `delegate` | GPU then CPU | Force `'CPU'` or `'GPU'`. |
@@ -60,14 +60,16 @@ import HoloHand, { GestureEngine } from 'holohand';
 | Option | Default | Meaning |
 | --- | --- | --- |
 | `mirror` | `true` | Selfie view: moving your hand right moves the cursor right. |
-| `pinchEnter` / `pinchExit` | `0.35` / `0.52` | Thumb–index distance as a fraction of palm length. The gap between them is the hysteresis band. |
-| `debounceFrames` | `2` | Frames a pose must hold before it counts. |
-| `dragThreshold` | `0.025` | Screen fraction a pinch must travel to become a drag. |
-| `swipeDistance` | `1.3` | Palm lengths of travel for a swipe. |
-| `swipeWindow` / `swipeCooldown` | `400` / `700` ms | Time window for the flick, and pause before the next swipe. |
+| `sensitivity` | `0.5` | One knob, 0 to 1. Higher fires pinches earlier, needs less hand travel to reach the edges and takes shorter, slower flicks. |
+| `pinchAt` / `pinchRelease` | `0.85` / `0.65` | How closed thumb and finger must be (0 to 1, 1 = touching) to start and to end a pinch, before sensitivity. Closure is measured per finger. |
+| `fingers` | `{ index: true, middle: true, pinky: true }` | Thumb + index clicks and drags, thumb + middle right-clicks, thumb + pinky zooms. Turn any off. |
+| `debounceFrames` | `2` | Frames a pose must hold before it counts. A clearly closed pinch skips it. |
+| `dragThreshold` | `0.04` | Screen fraction a pinch must travel to become a drag. |
+| `swipeDistance` | `1.0` | Palm lengths of travel for a swipe. |
+| `swipeWindow` / `swipeCooldown` | `450` / `600` ms | Time window for the flick, and pause before the next swipe. |
 | `scrollGain` | `2.2` | Palm-scroll multiplier. |
 | `smoothing` | `{ minCutoff: 1.4, beta: 6 }` | One-Euro filter for the cursor. Lower `minCutoff` = steadier, higher `beta` = snappier. |
-| `zone` | `{ adaptive: true, scale: 3.4, recenter: 0.12 }` | Active zone size in palm lengths, and how far it recentres on the hand when it appears. |
+| `zone` | `{ adaptive: true, scale: 2.8, recenter: 0.15 }` | Active zone size in palm lengths, and how far it recentres on the hand when it appears. The cursor reaches the screen edges 10% before the hand reaches the zone edges, and pushing past an edge slides the zone. |
 | `palmScroll`, `swipe`, `twoHand` | `true` | Turn gesture families off. |
 
 ## Events
@@ -83,8 +85,10 @@ Every gesture is dispatched as a `CustomEvent` named `holohand:<type>` on the el
 | `handfound` / `handlost` | | A hand appeared / disappeared (260 ms grace). |
 | `move` | `pose`, `pinch` (0–1) | Every tracked frame. |
 | `pose` | `pose`, `prev` | Pose changed: `relaxed`, `open`, `point`, `pinch`, `fist`. |
-| `pinchstart` / `pinchend` | | Fingers closed / opened. |
-| `pinch` | | A completed pinch without dragging: a click. |
+| `pinchstart` / `pinchend` | `finger`: `index`, `middle`, `pinky` | Thumb met a finger / let go. |
+| `pinch` | | A completed index pinch without dragging: a click. |
+| `rightclick` | | A completed thumb + middle pinch. Dispatches button-2 pointer events and `contextmenu`. |
+| `zoomstart` / `zoom` / `zoomend` | `scale`, `delta` (log change since the last event) | Thumb + pinky held: raise the hand to zoom in, lower it to zoom out. The cursor stays put. |
 | `dragstart` / `drag` / `dragend` | `dx`, `dy` | Pinch and move. |
 | `scroll` | `dx`, `dy` (screen fractions) | Open-palm scroll. |
 | `swipe` | `direction`, `velocity` | Fast open-hand flick. |

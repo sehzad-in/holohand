@@ -4,6 +4,15 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+### Changed (from the first real-hand test)
+- Pinches are per finger and forgiving: thumb + index clicks and drags, thumb + middle right-clicks (`rightclick`), thumb + pinky zooms (`zoomstart` / `zoom` / `zoomend`). A pinch fires at 85% closed, and pinching with the other fingers curled no longer reads as a fist.
+- New engine options `sensitivity` (one knob for pinch threshold, reach and flick speed) and `pinchAt` / `pinchRelease`, replacing `pinchEnter` / `pinchExit`.
+- Flicks start from any flat-ish hand, need less travel and speed, and still count when the tracker loses a fast hand mid-motion.
+- Less lag: `performance: 'auto'` starts at full camera rate, low mode no longer caps detection at 15 fps, a clearly closed pinch skips the debounce, and the cursor leads its target between camera frames.
+- Easier edges: a smaller active zone, 10% overscan, and the zone can slide further when you push past an edge.
+- Demo: Sensitivity slider, Light graphics switch (turns on by itself when tracking is slow), and a Tuning panel with live per-finger readings (also `?debug`).
+- Script-tag size budget raised from 30 KB to 32 KB.
+
 ### Added
 - Optional gesture sound effects: `holohand/sounds` (ESM) and `dist/holohand-sounds.js` (script tag, `HoloHand.sounds()`). Ten synthesized Web Audio sounds, volume and mute, per-sound file overrides, a `stream()` for recording. Off unless you attach it; the core build is unchanged.
 - Demo: a Settings menu with a Sound effects switch and volume, saved in the browser. Record clip now includes the gesture sounds.

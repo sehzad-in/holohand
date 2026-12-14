@@ -4,7 +4,7 @@
 //   <script src=".../holohand-sounds.js"></script>          (script tag: attaches to window.HoloHand)
 // Every sound can be swapped for your own file with `files: { click: '/sfx/click.ogg' }`.
 
-export type SoundName = 'found' | 'lost' | 'press' | 'click' | 'grab' | 'release' | 'swipe' | 'stretch' | 'unstretch' | 'fist';
+export type SoundName = 'found' | 'lost' | 'press' | 'click' | 'context' | 'grab' | 'release' | 'swipe' | 'stretch' | 'unstretch' | 'fist';
 
 export interface SoundOptions {
   /** Master volume 0..1. Default 0.6. */
@@ -97,6 +97,13 @@ export const voices: Record<SoundName, (b: Bus, t: number, d: Record<string, unk
     tone(b, t, 'sine', f * 5.4, f * 5.4, 0, 0.025, 0.001, 0.1, 0.9);
     tone(b, t, 'triangle', f / 2, f / 2, 0, 0.04, 0.004, 0.12, 0.2);
   },
+  // Right click (thumb + middle): the same bell a fifth lower, with a soft second strike.
+  context: (b, t) => {
+    const f = 880;
+    tone(b, t, 'sine', f, f, 0, 0.13, 0.003, 0.36, 0.7, 0.15);
+    tone(b, t, 'sine', f * 2.76, f * 2.76, 0, 0.04, 0.002, 0.18, 0.8, 0.15);
+    tone(b, t + 0.07, 'sine', f * 1.5, f * 1.5, 0, 0.06, 0.003, 0.3, 0.8, 0.15);
+  },
   // Pinch-drag begins: a soft magnetic lock.
   grab: (b, t) => {
     tone(b, t, 'sine', 220, 330, 0.09, 0.13, 0.006, 0.2, 0.3);
@@ -133,8 +140,8 @@ export const voices: Record<SoundName, (b: Bus, t: number, d: Record<string, unk
 
 /** Gesture event -> sound. */
 export const EVENT_SOUNDS: Record<string, SoundName> = {
-  handfound: 'found', handlost: 'lost', pinchstart: 'press', pinch: 'click', dragstart: 'grab', dragend: 'release',
-  swipe: 'swipe', twohandstart: 'stretch', twohandend: 'unstretch', fist: 'fist',
+  handfound: 'found', handlost: 'lost', pinchstart: 'press', pinch: 'click', rightclick: 'context', dragstart: 'grab', dragend: 'release',
+  swipe: 'swipe', twohandstart: 'stretch', twohandend: 'unstretch', zoomstart: 'stretch', zoomend: 'unstretch', fist: 'fist',
 };
 
 /** Minimum seconds between two plays of the same sound (a flickering fist should thud once, not three times). */

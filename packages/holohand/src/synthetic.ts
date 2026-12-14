@@ -108,6 +108,18 @@ export class Synthesizer {
     }
   }
 
+  /** Right click: pointer/mouse down and up with button 2, then contextmenu. */
+  context(x: number, y: number): void {
+    const h = hitTest(x, y);
+    if (!h) return;
+    const b = { button: 2 };
+    for (const [type, buttons] of [['pointerdown', 2], ['mousedown', 2], ['pointerup', 0], ['mouseup', 0], ['contextmenu', 0]] as const) {
+      const W = (h.doc.defaultView || window) as typeof window;
+      const Ctor = type.startsWith('pointer') && W.PointerEvent ? W.PointerEvent : W.MouseEvent;
+      h.el.dispatchEvent(new Ctor(type, { ...mouseInit(h, buttons), ...b }));
+    }
+  }
+
   cancel(): void {
     if (this.down) {
       fire(this.down, this.down.el, 'pointercancel', 0);

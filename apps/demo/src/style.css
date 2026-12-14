@@ -67,6 +67,28 @@ button { font: inherit; color: inherit; }
 .vol input { width: 100%; accent-color: var(--mint); }
 .vol input:disabled { opacity: 0.35; }
 .ghost.small { padding: 8px 14px; font-size: 13px; justify-self: start; }
+.settings-panel hr { width: 100%; border: 0; border-top: 1px solid rgba(242, 239, 248, 0.1); margin: 2px 0; }
+.vol .row { display: flex; justify-content: space-between; align-items: baseline; }
+.vol .row b { font: 500 14px/1.2 var(--display); color: var(--pearl); letter-spacing: 0.01em; }
+.vol .row output { font-variant-numeric: tabular-nums; color: var(--pearl); }
+.vol .ends small { font-size: 11.5px; }
+
+/* ---------- Tuning panel ---------- */
+.tuning { position: fixed; right: 24px; bottom: 220px; z-index: 35; width: 280px; padding: 14px 16px; border-radius: 16px; background: rgba(18, 16, 28, 0.88); border: 1px solid rgba(242, 239, 248, 0.12); backdrop-filter: blur(14px); font-size: 12.5px; color: var(--haze); }
+.tuning[hidden] { display: none; }
+.tuning p { margin: 0; }
+.dbg-h { display: flex; justify-content: space-between; margin-bottom: 10px !important; }
+.dbg-h b { font: 500 13px/1 var(--display); color: var(--pearl); }
+.dbg-h span { font-variant-numeric: tabular-nums; }
+.bars { display: grid; grid-template-columns: 52px 1fr 34px; gap: 8px 10px; align-items: center; margin-bottom: 10px; }
+.bars output { text-align: right; font-variant-numeric: tabular-nums; color: var(--pearl); }
+.meter { position: relative; height: 8px; border-radius: 99px; background: rgba(242, 239, 248, 0.1); overflow: hidden; }
+.meter em { position: absolute; inset: 0 auto 0 0; width: 0; background: var(--haze); border-radius: inherit; }
+.meter em.on { background: var(--foil); }
+.meter .thr { position: absolute; top: -2px; bottom: -2px; width: 2px; left: 85%; background: var(--peach); text-decoration: none; }
+.dbg-row { display: flex; justify-content: space-between; padding: 3px 0; }
+.dbg-row b { color: var(--pearl); font-weight: 500; }
+.dbg-note { margin-top: 8px !important; font-size: 11.5px; }
 .rec-hud[hidden] { display: none; }
 .rec-hud { position: fixed; top: 76px; right: 32px; z-index: 20; display: grid; gap: 8px; padding: 14px 16px; border-radius: 14px; background: rgba(18, 16, 28, 0.85); border: 1px solid rgba(242, 239, 248, 0.12); backdrop-filter: blur(14px); font-size: 13px; }
 holohand-overlay { --hh-toast-top: 84px; --hh-coach-bottom: 96px; }
@@ -175,7 +197,8 @@ body.intro-on #world, body.intro-on .legend, body.intro-on .scenes { opacity: 0;
   .scenes { display: none; }
   .actions > .ghost, .flick-cue { display: none; }
   .settings { position: static; }
-  .settings-panel { position: fixed; top: 68px; left: 16px; right: 16px; width: auto; }
+  .settings-panel { position: fixed; top: 68px; left: 16px; right: 16px; width: auto; max-height: calc(100vh - 90px); overflow: auto; }
+  .tuning { left: 16px; right: 16px; width: auto; bottom: 84px; }
   .intro { background: linear-gradient(180deg, rgba(7, 6, 12, 0.55), rgba(7, 6, 12, 0.92) 70%); }
   /* Panels become a scrollable stack you can still grab and fling. */
   .deck { display: flex; flex-direction: column; gap: 14px; padding: 84px 16px 120px; overflow-y: auto; }

@@ -216,6 +216,14 @@ export class Stage {
     addEventListener('resize', () => this.resize());
   }
 
+  /** Render scale (1 = full). Lower frees the GPU for hand tracking on integrated graphics. */
+  setQuality(q: number) {
+
+    this.renderer.setPixelRatio(Math.min(devicePixelRatio, 1.75) * q);
+    this.composer.setPixelRatio?.(this.renderer.getPixelRatio());
+    this.resize();
+  }
+
   resize() {
     const w = innerWidth, h = innerHeight;
     this.renderer.setSize(w, h, false);

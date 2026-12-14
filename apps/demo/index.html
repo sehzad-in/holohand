@@ -6,7 +6,7 @@
   <title>HoloHand: control any webpage with your hands</title>
   <meta name="description" content="Turn your webcam into a touchscreen in the air. Pinch to click, swipe, scroll and zoom on any website. Runs 100% on-device in your browser." />
   <meta property="og:title" content="HoloHand: control any webpage with your hands" />
-  <meta property="og:description" content="Pinch to click. Open palm to scroll. Flick to swipe. One script tag, 100% on-device." />
+  <meta property="og:description" content="Pinch to click. Open palm: scroll. Flick to swipe. One script tag, 100% on-device." />
   <meta property="og:image" content="%BASE_URL%og.png" />
   <meta property="og:type" content="website" />
   <meta name="twitter:card" content="summary_large_image" />
@@ -58,6 +58,22 @@
             <input type="range" id="sfx-vol" min="0" max="100" step="1" />
           </label>
           <button id="sfx-test" class="ghost small">Play a sample</button>
+          <hr />
+          <label class="vol">
+            <span class="row"><b>Sensitivity</b><output id="sens-v">50</output></span>
+            <input type="range" id="sens" min="0" max="100" step="1" value="50" />
+            <span class="row ends"><small>Deliberate</small><small>Hair-trigger</small></span>
+          </label>
+          <label class="switch">
+            <span class="sw-txt"><b>Light graphics</b><small>Frees your GPU for faster tracking</small></span>
+            <input type="checkbox" id="lite" role="switch" />
+            <span class="sw" aria-hidden="true"></span>
+          </label>
+          <label class="switch">
+            <span class="sw-txt"><b>Tuning panel</b><small>Live finger readings and thresholds</small></span>
+            <input type="checkbox" id="dbg-on" role="switch" />
+            <span class="sw" aria-hidden="true"></span>
+          </label>
         </div>
       </div>
       <button id="record" class="rec" aria-pressed="false"><span class="dot"></span><span class="lbl">Record clip</span></button>
@@ -135,12 +151,25 @@
   </main>
 
   <footer class="legend" aria-label="Gestures">
-    <span><svg class="ico" aria-hidden="true"><use href="#g-pinch" /></svg>Pinch to click</span>
-    <span><svg class="ico" aria-hidden="true"><use href="#g-drag" /></svg>Pinch and move to drag</span>
-    <span><svg class="ico" aria-hidden="true"><use href="#g-palm" /></svg>Open palm to scroll</span>
-    <span><svg class="ico" aria-hidden="true"><use href="#g-flick" /></svg>Flick to swipe</span>
-    <span><svg class="ico" aria-hidden="true"><use href="#g-two" /></svg>Two pinches to zoom</span>
+    <span><svg class="ico" aria-hidden="true"><use href="#g-pinch" /></svg>Index pinch: click</span>
+    <span><svg class="ico" aria-hidden="true"><use href="#g-drag" /></svg>Hold and move: drag</span>
+    <span><svg class="ico" aria-hidden="true"><use href="#g-palm" /></svg>Open palm: scroll</span>
+    <span><svg class="ico" aria-hidden="true"><use href="#g-flick" /></svg>Flick: swipe</span>
+    <span><svg class="ico" aria-hidden="true"><use href="#g-two" /></svg>Pinky pinch, raise: zoom</span>
+    <span><svg class="ico" aria-hidden="true"><use href="#g-pinch" /></svg>Middle pinch: right-click</span>
   </footer>
+
+  <aside id="tuning" class="tuning" aria-label="Tuning panel" hidden>
+    <p class="dbg-h"><b>Tuning</b><span id="dbg-fps">–</span></p>
+    <div class="bars">
+      <span>Index</span><i class="meter"><em id="dbg-i"></em><s class="thr"></s></i><output id="dbg-iv">0</output>
+      <span>Middle</span><i class="meter"><em id="dbg-m"></em><s class="thr"></s></i><output id="dbg-mv">0</output>
+      <span>Pinky</span><i class="meter"><em id="dbg-p"></em><s class="thr"></s></i><output id="dbg-pv">0</output>
+    </div>
+    <p class="dbg-row"><span>Pose</span><b id="dbg-pose">–</b></p>
+    <p class="dbg-row"><span>Last gesture</span><b id="dbg-last">–</b></p>
+    <p class="dbg-note">A pinch fires when its bar crosses the line.</p>
+  </aside>
 
   <div id="rec-hud" class="rec-hud" hidden>
     <label><input type="checkbox" id="rec-badge" checked /> Made with HoloHand badge</label>

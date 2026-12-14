@@ -6,7 +6,7 @@
 One script tag. Runs entirely in your browser. Your camera feed never leaves your device.
 
 [![MIT license](https://img.shields.io/badge/license-MIT-8ff5e1?style=flat-square)](LICENSE)
-[![Size](https://img.shields.io/badge/min-28.9%20KB-8ff5e1?style=flat-square)](#performance)
+[![Size](https://img.shields.io/badge/min-31.6%20KB-8ff5e1?style=flat-square)](#performance)
 [![Dependencies](https://img.shields.io/badge/runtime%20deps-0-8ff5e1?style=flat-square)](packages/holohand/package.json)
 [![Privacy](https://img.shields.io/badge/privacy-100%25%20on--device-e59cff?style=flat-square)](#privacy)
 [![Tests](https://img.shields.io/badge/tests-Vitest%20%2B%20Playwright-e59cff?style=flat-square)](#how-its-tested)
@@ -48,8 +48,10 @@ No website of your own? Drag the bookmarklet from the [Try page](https://holohan
 | Gesture | What it does | Event | What the page receives |
 | --- | --- | --- | --- |
 | ☝️ Move your hand | Moves the hologram cursor | `holohand:move` | `pointermove`, `mouseover`… |
-| 🤏 Pinch | Click | `holohand:pinch` | `pointerdown` → `pointerup` → `click` |
-| 🤏 Pinch and move | Drag | `holohand:dragstart` / `drag` / `dragend` | pointer events with `buttons: 1` |
+| 🤏 Thumb + index | Click | `holohand:pinch` | `pointerdown` → `pointerup` → `click` |
+| 🤏 Thumb + index, move | Drag | `holohand:dragstart` / `drag` / `dragend` | pointer events with `buttons: 1` |
+| 🖖 Thumb + middle | Right click | `holohand:rightclick` | button-2 pointer events, `contextmenu` |
+| 🤙 Thumb + pinky, raise or lower | Zoom in / out | `holohand:zoom` | `ctrl` + `wheel` (pinch-zoom) |
 | ✋ Open palm, move | Scroll, with inertia | `holohand:scroll` | `wheel`, then native scroll |
 | 👋 Flick an open hand | Swipe left / right / up / down | `holohand:swipe` | `ArrowLeft` / `ArrowRight`… keys |
 | ✊ Fist | Your call (pause, grab, reset) | `holohand:fist` / `fistend` | — |
@@ -103,7 +105,7 @@ HoloHand.start({
   performance: 'auto',       // 'quality' | 'balanced' | 'low'
   assetsBase: undefined,     // self-host MediaPipe: '/mediapipe/'
   color: '#8ff5e1',
-  engine: { pinchEnter: 0.35, pinchExit: 0.52, mirror: true },
+  engine: { sensitivity: 0.5, pinchAt: 0.85, mirror: true },
 });
 ```
 
@@ -133,7 +135,7 @@ Browsers only allow audio after a click or key press, so call it from one (or ad
 
 ## Performance
 
-- **28.9 KB** minified / **11.6 KB** gzip for the script-tag build, with zero runtime dependencies.
+- **31.6 KB** minified / **12.6 KB** gzip for the script-tag build, with zero runtime dependencies.
 - MediaPipe runs on the GPU delegate with automatic CPU fallback. Targets 30+ fps on a laptop with a GPU.
 - `performance: 'auto'` drops to 480×360 at 15 fps if the machine struggles; set `'low'` yourself for older hardware.
 - Tracking pauses when the tab is hidden.
