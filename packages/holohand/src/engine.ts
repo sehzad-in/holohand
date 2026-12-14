@@ -26,6 +26,7 @@ const LOST_GRACE_MS = 260;
 const TAP_MAX_MS = 1500;
 const LOCK_MS = 170;
 const LOCK_BREAK = 0.05;
+const AFTER_FIST_MS = 450; // opening a fist sweeps fingers past the thumb: no pinch starts in that window
 const PRESS_LOOKBACK_MS = 140;
 const DRAG_MIN_MS = 250;
 const SWIPE_MIN_SPEED = 3.2; // palm lengths per second
@@ -81,6 +82,7 @@ export class GestureEngine {
   private zoom: { y: number; prev: number } | null = null;
   private flickArmed = 0;
   private prevClose = 0;
+  private fistT = -1e9;
   private gone: (Sample & { palm: number }) | null = null; // where a flat hand was when tracking lost it
 
   constructor(opts: Partial<EngineOptions> = {}) {
@@ -256,6 +258,7 @@ export class GestureEngine {
       else { x = this.lx; y = this.ly; }
     }
 
+    if (raw === 'fist' || pose === 'fist') this.fistT = t;
     if (pose !== prev) {
       out.push({ type: 'pose', x, y, pose, prev });
       if (prev === 'fist') out.push({ type: 'fistend', x, y });
@@ -268,7 +271,7 @@ export class GestureEngine {
     // --- Pinch → click / drag.
     if (pose !== 'pinch') this.needRelease = false;
     if (!this.two) {
-      if (pose === 'pinch' && !this.pinchDown && !this.needRelease) {
+      if (pose === 'pinch' && !this.pinchDown && !this.needRelease && t - this.fistT > AFTER_FIST_MS) {
         this.pinchDown = true;
         this.startT = t;
         // Retroactive press point: where the cursor was just before the fingers started closing.

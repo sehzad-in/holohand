@@ -148,7 +148,7 @@ function animate(now: number) {
     const k = 1 - Math.exp(-dt / 25);
     // Lead the target by up to 40 ms along its velocity (not while pinching, so clicks land where aimed).
     const st = engine?.state as unknown as { pinching?: boolean; scrolling?: boolean } | undefined;
-    const lead = st?.pinching || st?.scrolling ? 0 : Math.min(40, Math.max(0, now - cur.t));
+    const lead = st?.pinching || mapper?.fist.active ? 0 : Math.min(40, Math.max(0, now - cur.t));
     const tx = Math.min(1, Math.max(0, cur.tx + cur.vx * lead)), ty = Math.min(1, Math.max(0, cur.ty + cur.vy * lead));
     cur.x += (tx - cur.x) * k;
     cur.y += (ty - cur.y) * k;

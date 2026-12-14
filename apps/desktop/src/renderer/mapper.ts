@@ -88,8 +88,12 @@ export class DesktopMapper {
     // --- Fist scroll (before cursor moves, so a starting fist parks the cursor this very frame).
     const wasFist = this.fist.active;
     // Require two frames of fist so closing into a pinch never scrolls.
-    this.fistDebounce = fistPose && g.scroll && !this.dragging && !this.pending ? this.fistDebounce + 1 : 0;
-    const units = this.fist.update(hand, this.fistDebounce >= 2, { base: this.scrollBase, natural: this.s.naturalScroll });
+    // Once scrolling, a curled hand (no straight finger) keeps the grab even if the engine's pose flickers for a frame.
+    const curled = !!hand && hand.straight === 0;
+    if (curled && this.fist.active) this.lastFistT = now;
+    const holding = g.scroll && !this.dragging && !this.pending && (fistPose || (this.fist.active && curled));
+    this.fistDebounce = holding ? this.fistDebounce + 1 : 0;
+    const units = this.fist.update(hand, this.fistDebounce >= 2 || (this.fist.active && holding), { base: this.scrollBase, natural: this.s.naturalScroll });
     if (units) actions.push({ t: 'scroll', dx: 0, dy: units });
     if (!wasFist && this.fist.active) cues.push('grab');
     if (wasFist && !this.fist.active) {
@@ -153,6 +157,7 @@ export class DesktopMapper {
           break;
         case 'pinchstart':
           this.pinchStartT = now;
+          if (curled && finger !== 'index') this.lastFistT = now;
           if (this.nearFist) break;
           cues.push(finger === 'index' ? 'press' : finger === 'middle' ? 'press-right' : 'press-zoom');
           break;
@@ -165,7 +170,8 @@ export class DesktopMapper {
           }
           break;
         case 'rightclick':
-          if (g.rightClick && !this.nearFist && now - this.lastFistT > FIST_GUARD_MS) {
+          // A real right click keeps the index up; a hand with every finger curled is a fist on its way open or shut.
+          if (g.rightClick && !this.nearFist && now - this.lastFistT > FIST_GUARD_MS && !curled && !this.fist.active) {
             move(e.x, e.y, true);
             actions.push({ t: 'click', b: 'right' });
             cues.push('right-click');
@@ -183,7 +189,8 @@ export class DesktopMapper {
             // Released before really moving: that was a click.
             const p = this.pending;
             this.pending = null;
-            if (g.leftClick) {
+            // Closing into a fist passes through a pinch: that release is never a click.
+            if (g.leftClick && !fistPose && now - this.lastFistT > FIST_GUARD_MS) {
               move(p.x, p.y, true);
               actions.push({ t: 'click', b: 'left' });
               cues.push('click');
@@ -196,7 +203,7 @@ export class DesktopMapper {
           if (g.zoom) cues.push('zoom');
           break;
         case 'zoom':
-          if (g.zoom && !this.nearFist && !this.fist.active) this.zoomBy(e.delta || 0, actions);
+          if (g.zoom && !this.nearFist && !this.fist.active && !curled) this.zoomBy(e.delta || 0, actions);
           break;
       }
     }

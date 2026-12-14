@@ -102,3 +102,12 @@ describe('fist guard', () => {
     expect(later).toContainEqual({ t: 'click', b: 'right' });
   });
 });
+
+describe('closing into a fist', () => {
+  it('a pinch that turns into a fist is not a click', () => {
+    const m = new DesktopMapper(S);
+    m.map([ev('pinchstart'), ev('dragstart')], 0, null, false);
+    const a = m.map([ev('pinchend'), ev('dragend')], 66, null, true).actions;
+    expect(a.filter((x) => x.t !== 'move')).toEqual([]);
+  });
+});
