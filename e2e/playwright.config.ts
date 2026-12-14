@@ -6,6 +6,10 @@ export default defineConfig({
   expect: { timeout: 30_000 },
   fullyParallel: false,
   workers: 1,
+  // The camera tests race a looping fake-webcam video against MediaPipe running on a software GPU.
+  // On shared CI runners the tracker sometimes drops to 1-2 fps for a while, and which test lands in
+  // that window changes from run to run. One retry on CI only; a real regression fails both attempts.
+  retries: process.env.CI ? 1 : 0,
   reporter: [['list']],
   globalSetup: './global-setup.mjs',
   use: {

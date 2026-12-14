@@ -32,5 +32,8 @@ import { chromium, type Browser, type Page } from '@playwright/test';
 export async function camPage(video: string, baseURL = 'http://127.0.0.1:4173'): Promise<{ browser: Browser; page: Page }> {
   const browser = await chromium.launch(fakeCam(video));
   const ctx = await browser.newContext({ baseURL, viewport: { width: 1280, height: 720 }, permissions: ['camera'] });
-  return { browser, page: await ctx.newPage() };
+  const page = await ctx.newPage();
+  // CPU_THROTTLE=4 reproduces a slow CI runner locally.
+  if (process.env.CPU_THROTTLE) await (await ctx.newCDPSession(page)).send('Emulation.setCPUThrottlingRate', { rate: +process.env.CPU_THROTTLE });
+  return { browser, page };
 }
