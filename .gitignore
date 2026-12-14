@@ -1,0 +1,11 @@
+node_modules/
+dist/
+.DS_Store
+*.log
+test-results/
+playwright-report/
+e2e/.cache/
+.vercel
+apps/demo/public/mediapipe/
+apps/demo/public/holohand.js
+apps/demo/public/holohand.js.map

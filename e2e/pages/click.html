@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>HoloHand e2e: pinch to click</title>
+<style>
+  html,body{margin:0;height:100%;background:#07101c;color:#e8fbff;font:16px system-ui,sans-serif}
+  body{display:grid;place-items:center}
+  #target{width:52vw;height:46vh;font-size:42px;border-radius:24px;border:2px solid #5ef2ff;background:#0d2236;color:#fff;cursor:pointer}
+  #target.hit{background:#1c6f62}
+  .decoy{position:fixed;width:140px;height:64px;border-radius:12px;border:1px solid #345;background:#0b1828;color:#89a}
+</style></head>
+<body>
+  <button id="target" onclick="this.classList.add('hit');this.textContent='CLICKED ✓ ' + (++window.count||(window.count=1))">PINCH ME</button>
+  <button class="decoy" id="d1" style="left:16px;top:16px">decoy</button>
+  <button class="decoy" id="d2" style="right:16px;top:16px">decoy</button>
+  <button class="decoy" id="d3" style="left:16px;bottom:16px">decoy</button>
+  <button class="decoy" id="d4" style="right:220px;bottom:16px">decoy</button>
+  <button class="decoy" id="d5" style="left:calc(50% - 70px);top:16px">decoy</button>
+  <script src="/holohand.js"></script>
+  <script>
+    HoloHand.start({ explainer: false, assetsBase: '/mediapipe/', delegate: 'CPU', performance: 'balanced' });
+  </script>
+</body></html>
