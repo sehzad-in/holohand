@@ -19,7 +19,8 @@
     "e2e": "playwright test --config e2e/playwright.config.ts",
     "fixtures:video": "node e2e/synthetic/make-videos.mjs",
     "fixtures:landmarks": "node e2e/synthetic/record-landmarks.mjs",
-    "media": "node tools/make-film.mjs && node tools/make-og.mjs"
+    "media": "node tools/make-film.mjs",
+    "brand": "python3 tools/brand/build.py && node tools/brand/render.mjs && python3 tools/brand/icons.py && python3 tools/brand/board.py && node tools/brand/board.mjs"
   },
   "devDependencies": {
     "@playwright/test": "1.63.0",

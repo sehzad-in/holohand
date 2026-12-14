@@ -43,7 +43,8 @@ pnpm test         # Vitest
 pnpm e2e          # Playwright (renders fake-webcam videos on first run)
 pnpm typecheck
 node packages/holohand/scripts/size.mjs
-pnpm media        # render hero.mp4 (1080p60), hero.webp (README, 60 fps), hero.gif (small) and og.png, about 6 min on 4 cores
+pnpm media        # render hero.mp4 (1080p60), hero.webp (README, 60 fps), hero.gif (small), about 6 min on 4 cores
+pnpm brand        # logo, icons, favicon, OG card and README hero from tools/brand (python3 + fonttools uharfbuzz shapely pillow)
 ```
 
 ## Known limits

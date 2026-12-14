@@ -16,3 +16,5 @@ apps/desktop/out/
 apps/desktop/release/
 apps/desktop/build/renderer-public/
 apps/desktop/test-results/
+brand/.src/
+__pycache__/

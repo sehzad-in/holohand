@@ -5,6 +5,7 @@ All notable changes to this project are documented here. The format follows [Kee
 ## [Unreleased]
 
 ### Changed (from the first real-hand test)
+- Demo and Try page use the new mark, favicon and social card.
 - Pinches are per finger and forgiving: thumb + index clicks and drags, thumb + middle right-clicks (`rightclick`), thumb + pinky zooms (`zoomstart` / `zoom` / `zoomend`). A pinch fires at 85% closed, and pinching with the other fingers curled no longer reads as a fist.
 - New engine options `sensitivity` (one knob for pinch threshold, reach and flick speed) and `pinchAt` / `pinchRelease`, replacing `pinchEnter` / `pinchExit`.
 - Flicks start from any flat-ish hand, need less travel and speed, and still count when the tracker loses a fast hand mid-motion.
@@ -15,6 +16,7 @@ All notable changes to this project are documented here. The format follows [Kee
 - Script-tag size budget raised from 30 KB to 32 KB.
 
 ### Added
+- Brand identity: the pinch mark, lowercase Unbounded wordmark, lockups, app and tray icons (`.ico`), favicon set, OG card, GitHub social card and README hero, all generated from `tools/brand` (`pnpm brand`). Guide in `docs/BRAND.md`.
 - Optional gesture sound effects: `holohand/sounds` (ESM) and `dist/holohand-sounds.js` (script tag, `HoloHand.sounds()`). Ten synthesized Web Audio sounds, volume and mute, per-sound file overrides, a `stream()` for recording. Off unless you attach it; the core build is unchanged.
 - Demo: a Settings menu with a Sound effects switch and volume, saved in the browser. Record clip now includes the gesture sounds.
 - The hero film has a soundtrack: the same gesture sounds, timed to the real events in the film, over a quiet generated pad.

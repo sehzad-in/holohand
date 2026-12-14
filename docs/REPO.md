@@ -10,7 +10,7 @@
 
 `hand-tracking` `gesture-recognition` `mediapipe` `webcam` `computer-vision` `touchless` `accessibility` `javascript` `typescript` `web` `bookmarklet` `threejs` `hci` `privacy` `on-device-ml` `gestures` `hologram` `no-dependencies`
 
-**Social preview image:** upload `docs/media/og.png` (1200×630).
+**Social preview image:** upload `brand/media/github-social.jpg` (1280×640). Logo, icons and brand guide: [BRAND.md](BRAND.md).
 
 **Settings to enable:** Discussions (Q&A + Show and tell), private vulnerability reporting, "Require status checks" on `main` (CI workflow).
 
