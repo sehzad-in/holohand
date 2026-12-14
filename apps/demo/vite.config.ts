@@ -2,7 +2,14 @@ import { defineConfig } from 'vite';
 import { resolve } from 'node:path';
 
 export default defineConfig({
-  resolve: { alias: { holohand: resolve(__dirname, '../../packages/holohand/src/index.ts') } },
+  // Deploys under a sub-path (e.g. GitHub Pages /holohand/) set BASE; Vercel and local dev use '/'.
+  base: process.env.BASE || '/',
+  resolve: {
+    alias: [
+      { find: /^holohand\/sounds$/, replacement: resolve(__dirname, '../../packages/holohand/src/sounds.ts') },
+      { find: /^holohand$/, replacement: resolve(__dirname, '../../packages/holohand/src/index.ts') },
+    ],
+  },
   build: {
     target: 'es2020',
     chunkSizeWarningLimit: 900,
