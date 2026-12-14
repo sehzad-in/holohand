@@ -4,7 +4,7 @@
 
 ![HoloHand demo](https://raw.githubusercontent.com/sehzad-in/holohand/main/docs/media/hero.webp)
 
-[Live demo](https://holohand.vercel.app) · [GitHub](https://github.com/sehzad-in/holohand) · [API reference](https://github.com/sehzad-in/holohand/blob/main/docs/API.md)
+[Live demo](https://sehzad-in.github.io/holohand/) · [GitHub](https://github.com/sehzad-in/holohand) · [API reference](https://github.com/sehzad-in/holohand/blob/main/docs/API.md)
 
 ## Script tag
 

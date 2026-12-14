@@ -72,7 +72,9 @@ export async function startRecording(stage: HTMLCanvasElement, o: RecordOptions)
         selfBrowserSurface: 'include',
         surfaceSwitching: 'exclude',
       } as DisplayMediaStreamOptions);
-    } catch {
+    } catch (e) {
+      // The person cancelled the share picker: record nothing rather than a hollow clip.
+      if ((e as Error).name === 'NotAllowedError') throw e;
       tab = null;
     }
   }

@@ -28,5 +28,4 @@ B = os.path.join(ROOT, 'brand')
 for src, dst in [('icons/favicon.svg', 'favicon.svg'), ('icons/favicon.ico', 'favicon.ico'),
                  ('icons/png/app-icon-180.png', 'apple-touch-icon.png'), ('media/og.jpg', 'og.jpg'), ('logo/mark.svg', 'mark.svg')]:
     shutil.copyfile(os.path.join(B, src), os.path.join(PUB, dst))
-shutil.copyfile(os.path.join(B, 'media/og.jpg'), os.path.join(ROOT, 'docs', 'media', 'og.jpg'))
 print('synced demo public/')

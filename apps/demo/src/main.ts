@@ -114,9 +114,10 @@ HoloHand.on('move', (d) => {
 HoloHand.on('handlost', () => { handVisible = false; stage.setHand(null, null); tPose.textContent = 'no hand'; });
 for (const k of Object.keys(LIT)) HoloHand.on(k, () => light(LIT[k]));
 HoloHand.on('pinchstart', (d) => light(d.finger === 'middle' ? 5 : d.finger === 'pinky' ? 4 : 0));
+const STATUS: Record<string, string> = { idle: 'Off', explainer: 'Waiting for you', loading: 'Starting…', fallback: 'Mouse mode', paused: 'Paused', stopped: 'Off', error: 'Unavailable' };
 setInterval(() => {
   const s = HoloHand.getState() as { status: string; fps?: number; hands?: number; delegate?: string };
-  tFps.textContent = s.status !== 'running' ? s.status : MEDIA ? 'live, on-device' : `${s.fps} fps on ${s.delegate}`;
+  tFps.textContent = s.status !== 'running' ? (STATUS[s.status] ?? s.status) : MEDIA ? 'live, on-device' : `${s.fps} fps on ${s.delegate}`;
   tHands.textContent = String(s.hands ?? 0);
 }, 500);
 addEventListener('pointermove', (e) => { if (!handVisible && e.isTrusted) { stage.setHand(e.clientX, e.clientY, e.buttons ? 1 : 0); foil(e.clientX, e.clientY); } });
@@ -144,7 +145,7 @@ $('#toggle-preview').addEventListener('click', (e) => {
 // Settings: gesture sound effects (on by default here; the library itself ships silent).
 const SKEY = 'holohand:sound';
 const saved = (() => { try { return JSON.parse(localStorage.getItem(SKEY) || '{}'); } catch { return {}; } })() as { on?: boolean; volume?: number };
-let soundOn = params.has('mute') ? false : saved.on ?? true;
+let soundOn = params.has('mute') ? false : saved.on ?? false;
 let volume = saved.volume ?? 0.6;
 let sfx: SoundPlayer | null = null;
 const sfxOn = $<HTMLInputElement>('#sfx-on'), sfxVol = $<HTMLInputElement>('#sfx-vol');
@@ -236,16 +237,23 @@ $('#counter').addEventListener('click', () => soundOn && sfx?.play('click'));
 // Intro: one button to start. Returning visitors who already granted the camera go straight in.
 const intro = $('#intro');
 stage.showCore(true);
-const hideIntro = () => { intro.classList.add('gone'); document.body.classList.remove('intro-on'); stage.showCore(current === 1); };
+const behindIntro = () => document.querySelectorAll<HTMLElement>('#world, .scenes, .legend, .actions');
+behindIntro().forEach((el) => { if (document.body.classList.contains('intro-on')) el.inert = true; });
+const hideIntro = () => { behindIntro().forEach((el) => (el.inert = false)); intro.classList.add('gone'); document.body.classList.remove('intro-on'); stage.showCore(current === 1); };
 const engine = params.get('delegate') === 'CPU' ? { delegate: 'CPU' as const } : {};
 async function startHands() {
   hideIntro();
   ensureSound();
-  const status = await HoloHand.start({ assetsBase: import.meta.env.BASE_URL + 'mediapipe/', color: '#8ff5e1', explainer: false, performance: (params.get('perf') as 'low') || 'auto', ...engine, engine: { sensitivity: sensitivity() } });
-  if (status !== 'running') tFps.textContent = 'mouse mode';
+  await HoloHand.start({ assetsBase: import.meta.env.BASE_URL + 'mediapipe/', color: '#8ff5e1', explainer: false, performance: (params.get('perf') as 'low') || 'auto', ...engine, engine: { sensitivity: sensitivity() } });
 }
 $('#start').addEventListener('click', startHands);
-$('#mouse').addEventListener('click', () => { hideIntro(); ensureSound(); tFps.textContent = 'mouse mode'; });
+$('#mouse').addEventListener('click', () => { hideIntro(); ensureSound(); });
+// A way back to hands from mouse mode: Alt+H (Option+H on Mac), or the header button.
+// (Once started, the library owns Alt+H itself.)
+const handsOn = () => (['idle', 'stopped'].includes(HoloHand.getState().status as string) ? startHands() : HoloHand.toggle());
+addEventListener('keydown', (e) => { if (e.altKey && e.code === 'KeyH' && ['idle', 'stopped'].includes(HoloHand.getState().status as string)) { e.preventDefault(); startHands(); } });
+$('#hands-on').addEventListener('click', handsOn);
+setInterval(() => { $('#hands-on').hidden = document.body.classList.contains('intro-on') || ['running', 'loading', 'explainer'].includes(HoloHand.getState().status as string); }, 500);
 if (params.has('autostart')) startHands();
 else navigator.permissions?.query({ name: 'camera' as PermissionName }).then((p) => { if (p.state === 'granted') startHands(); }).catch(() => {});
 
@@ -256,7 +264,14 @@ recBtn.addEventListener('click', async () => {
   if (!rec) {
     recBtn.setAttribute('aria-pressed', 'true');
     recHud.hidden = false;
-    rec = await startRecording(stage.canvas, { badge: $<HTMLInputElement>('#rec-badge').checked, cam: $<HTMLInputElement>('#rec-cam').checked, maxSeconds: 30, source: params.get('record') === 'canvas' ? 'canvas' : 'tab', audio: soundOn && sfx ? sfx.stream() : null });
+    try {
+      rec = await startRecording(stage.canvas, { badge: $<HTMLInputElement>('#rec-badge').checked, cam: $<HTMLInputElement>('#rec-cam').checked, maxSeconds: 30, source: params.get('record') === 'canvas' ? 'canvas' : 'tab', audio: soundOn && sfx ? sfx.stream() : null });
+    } catch {
+      // Share picker cancelled: reset the button, record nothing.
+      recBtn.setAttribute('aria-pressed', 'false');
+      recHud.hidden = true;
+      return;
+    }
     const t0 = performance.now();
     const lbl = recBtn.querySelector('.lbl')!;
     recTimer = window.setInterval(() => (lbl.textContent = `Stop (${Math.floor((performance.now() - t0) / 1000)}s)`), 250);

@@ -213,3 +213,4 @@ body.intro-on #world, body.intro-on .legend, body.intro-on .scenes { opacity: 0;
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
+#hands-on[hidden] { display: none; }

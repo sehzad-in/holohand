@@ -14,7 +14,6 @@
   <link rel="icon" href="%BASE_URL%favicon.ico" sizes="32x32" />
   <link rel="icon" href="%BASE_URL%favicon.svg" type="image/svg+xml" />
   <link rel="apple-touch-icon" href="%BASE_URL%apple-touch-icon.png" />
-  <link rel="preload" href="%BASE_URL%mediapipe/hand_landmarker.task" as="fetch" crossorigin />
 </head>
 <body class="intro-on">
   <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -43,6 +42,7 @@
       <button data-scene="2"><span class="ix">03</span>Feed</button>
     </nav>
     <div class="actions">
+      <button id="hands-on" class="ghost" hidden>Turn on hands</button>
       <a class="ghost" href="%BASE_URL%try.html">Try it on any site</a>
       <div class="settings">
         <button id="settings" class="ghost icon" aria-expanded="false" aria-controls="settings-panel" aria-label="Settings">

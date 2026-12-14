@@ -34,7 +34,7 @@ export interface HoloHandOptions extends TrackerConfig {
   badge: boolean;
   /** Glowing cursor trail (off automatically with prefers-reduced-motion). Default true. */
   trail: boolean;
-  /** 'auto' starts balanced and drops to 'low' (320x240 @ 15 fps) on slow machines. Default 'auto'. */
+  /** 'auto' starts balanced and drops to 'low' (480x360 @ 30 fps) on slow machines. Default 'auto'. */
   performance: 'auto' | PerfMode;
   /** Accent colour for cursor and skeleton. */
   color: string;
@@ -136,7 +136,8 @@ class Controller {
       this.stream = await openCamera(this.overlay.video, this.perf);
     } catch (e) {
       tracker.catch(() => {});
-      return this.fallback((e as Error).name === 'NotAllowedError' ? 'denied' : 'unavailable');
+      const n = (e as Error).name;
+      return this.fallback(n === 'NotAllowedError' || n === 'SecurityError' ? 'denied' : n === 'NotReadableError' || n === 'AbortError' ? 'busy' : 'unavailable');
     }
     try {
       this.tracker = await tracker;
@@ -144,7 +145,7 @@ class Controller {
       this.emit('error', { message: String((e as Error).message || e) });
       this.stopCamera();
       this.overlay.coach(null);
-      this.overlay.toast('Hand tracking failed to load. Mouse and keyboard still work.', 6000);
+      this.overlay.toast('Hand tracking failed to load. The mouse still works.', 6000);
       return this.set('error');
     }
     if (this.status === 'stopped') return this.status;
@@ -157,8 +158,9 @@ class Controller {
   private fallback(reason: string): Status {
     this.overlay.showPreview(false);
     this.overlay.coach(null);
-    const msg = reason === 'declined' ? 'No problem: mouse and keyboard work as usual. Press Alt+H to try hands later.'
-      : reason === 'denied' ? 'Camera blocked. Mouse and keyboard still work. Allow the camera, then press Alt+H.'
+    const msg = reason === 'declined' ? 'No problem: the mouse works as usual. Alt+H tries hands.'
+      : reason === 'denied' ? 'Camera blocked. Allow it, then press Alt+H. The mouse still works.'
+      : reason === 'busy' ? 'Camera busy in another app. Close it, then press Alt+H.'
       : 'No camera found. Mouse and keyboard still work.';
     this.overlay.toast(msg, 6500);
     this.emit('fallback', { reason });

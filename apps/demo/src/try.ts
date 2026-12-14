@@ -16,20 +16,25 @@ const bm = `(()=>{if(window.HoloHand){HoloHand.toggle();return}var o='${site}',s
 $<HTMLAnchorElement>('#bookmarklet').href = 'javascript:' + encodeURIComponent(bm);
 $('#bookmarklet').addEventListener('click', (e) => { e.preventDefault(); $('.hint').textContent = 'Drag it to the bookmarks bar, then click it on any site.'; });
 
-const snippet = `<script src="https://cdn.jsdelivr.net/npm/holohand@0.1/dist/holohand.js" data-autostart></script>`;
+const snippet = `<script src="${site}/holohand.js" data-autostart></script>`;
 $('#snippet').textContent = snippet;
 $('#copy').addEventListener('click', async (e) => {
-  await navigator.clipboard?.writeText(snippet).catch(() => {});
-  (e.currentTarget as HTMLElement).textContent = 'Copied';
+  const b = e.currentTarget as HTMLElement;
+  const ok = await navigator.clipboard?.writeText(snippet).then(() => true, () => false);
+  b.textContent = ok ? 'Copied' : 'Select and copy';
+  setTimeout(() => (b.textContent = 'Copy snippet'), 2000);
 });
 
 let started = false;
 async function hands() {
   if (started) return;
   started = true;
-  $('#hands').textContent = 'Hand control on';
+  $('#hands').textContent = 'Starting camera…';
   const delegate = new URLSearchParams(location.search).get('delegate') === 'CPU' ? 'CPU' : undefined;
-  await HoloHand.start({ assetsBase: import.meta.env.BASE_URL + 'mediapipe/', delegate });
+  // The click was the consent, so skip the library's own explainer.
+  const status = await HoloHand.start({ assetsBase: import.meta.env.BASE_URL + 'mediapipe/', delegate, explainer: false });
+  started = status === 'running';
+  $('#hands').textContent = started ? 'Hand control on' : 'Turn on hand control';
 }
 $('#hands').addEventListener('click', hands);
 
