@@ -43,6 +43,10 @@ document.addEventListener('holohand:pinch', (e) => console.log('clicked at', e.d
 
 No website of your own? Drag the bookmarklet from the [Try page](https://holohand.vercel.app/try) to your bookmarks bar and use it anywhere.
 
+## Desktop app: control your whole computer
+
+Want your hand to drive every app, not just one web page? [HoloHand for desktop](apps/desktop) is a tray app for Windows that moves the real cursor and clicks, right-clicks, drags, scrolls, zooms and flicks anywhere, using the same on-device gesture engine. Index + thumb clicks, middle + thumb right-clicks, pinky + thumb zooms, a fist scrolls.
+
 ## Gestures
 
 | Gesture | What it does | Event | What the page receives |

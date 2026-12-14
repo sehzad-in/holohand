@@ -54,6 +54,11 @@ export const timelines = {
     duration: 3,
     at: (t) => [kf(t, [[0, { ...RELAX, index: 0.15, middle: 0.2, ring: 0.25, pinky: 0.3, x: 5, y: -2 }], [1.0, { ...RELAX, index: 0.15, middle: 0.2, ring: 0.25, pinky: 0.3, x: 5, y: -2 }], [1.35, { ...RELAX, index: 0.15, middle: 0.2, ring: 0.25, pinky: 0.3, x: -5, y: -2 }], [2.2, { ...RELAX, index: 0.15, middle: 0.2, ring: 0.25, pinky: 0.3, x: -5, y: -2 }], [3, { ...RELAX, index: 0.15, middle: 0.2, ring: 0.25, pinky: 0.3, x: 5, y: -2 }]])],
   },
+  /** Fist closes, drags down then up (scroll), opens. Used by the desktop app's fist scroll. */
+  'fist-scroll': {
+    duration: 5,
+    at: (t) => [kf(t, [[0, { ...RELAX, y: -6 }], [0.8, { ...RELAX, y: -6 }], [1.1, { ...FIST, y: -6 }], [1.4, { ...FIST, y: -6 }], [2.3, { ...FIST, y: 5 }], [2.5, { ...FIST, y: 5 }], [3.4, { ...FIST, y: -6 }], [3.6, { ...FIST, y: -6 }], [3.9, { ...RELAX, y: -6 }], [5, { ...RELAX, y: -6 }]])],
+  },
   /** Hand held still in the middle, one pinch-click per loop. */
   'pinch-click': {
     duration: 4,

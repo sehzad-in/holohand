@@ -1,0 +1,41 @@
+appId: dev.holohand.desktop
+productName: HoloHand
+copyright: Copyright © 2026 HoloHand contributors (MIT)
+electronLanguages: [en-US]
+directories:
+  output: release
+  buildResources: build
+files:
+  - out/**
+  - package.json
+  - "!**/*.map"
+asarUnpack:
+  - "**/node_modules/koffi/**"
+# koffi ships prebuilt binaries for every platform; keep only what each target needs.
+afterPack: scripts/after-pack.cjs
+win:
+  icon: build/icon.ico
+  target: [nsis, portable]
+  artifactName: HoloHand-${version}-${arch}-${target}.${ext}
+nsis:
+  oneClick: true
+  perMachine: false
+  runAfterFinish: true
+  createDesktopShortcut: true
+  createStartMenuShortcut: true
+  shortcutName: HoloHand
+  artifactName: HoloHand-Setup-${version}.${ext}
+  deleteAppDataOnUninstall: false
+portable:
+  artifactName: HoloHand-${version}-portable.${ext}
+mac:
+  icon: build/icon.png
+  category: public.app-category.utilities
+  target: [dmg]
+  extendInfo:
+    NSCameraUsageDescription: HoloHand uses the camera to track your hand. Video never leaves your Mac.
+linux:
+  icon: build/icon.png
+  target: [AppImage]
+  category: Utility
+publish: null

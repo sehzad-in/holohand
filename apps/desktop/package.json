@@ -1,0 +1,41 @@
+{
+  "name": "holohand-desktop",
+  "productName": "HoloHand",
+  "private": true,
+  "type": "module",
+  "version": "0.3.0",
+  "description": "Control your whole computer with your hands. On-device, no cloud.",
+  "author": "HoloHand contributors",
+  "license": "MIT",
+  "homepage": "https://github.com/sehzad-in/holohand",
+  "main": "out/main/main.cjs",
+  "scripts": {
+    "assets": "node scripts/assets.mjs",
+    "build": "node scripts/assets.mjs && vite build --config vite.config.mts && node scripts/build-main.mjs",
+    "start": "pnpm build && electron .",
+    "dev": "pnpm build && electron . --dev",
+    "test": "vitest run --config vitest.config.mts",
+    "typecheck": "tsc --noEmit",
+    "e2e": "playwright test --config playwright.config.ts",
+    "dist:win": "pnpm build && electron-builder --win nsis portable --x64 --publish never",
+    "dist:mac": "pnpm build && electron-builder --mac dmg --publish never",
+    "dist:linux": "pnpm build && electron-builder --linux AppImage --publish never"
+  },
+  "dependencies": {
+    "koffi": "2.16.4"
+  },
+  "devDependencies": {
+    "@fontsource-variable/hanken-grotesk": "^5.3.1",
+    "@fontsource-variable/unbounded": "^5.3.1",
+    "@mediapipe/tasks-vision": "1.4.0",
+    "@playwright/test": "1.63.0",
+    "@types/node": "^22.20.8",
+    "electron": "45.7.0",
+    "electron-builder": "26.18.0",
+    "esbuild": "^0.28.2",
+    "holohand": "workspace:*",
+    "typescript": "^5.9.3",
+    "vite": "^8.4.2",
+    "vitest": "^5.1.2"
+  }
+}
