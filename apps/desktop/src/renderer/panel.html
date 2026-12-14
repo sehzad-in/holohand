@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob: mediastream:; font-src 'self' data:" />
+  <title>HoloHand</title>
+</head>
+<body>
+  <header class="bar">
+    <div class="mark"><svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="12" /><circle cx="16" cy="16" r="4.5" /></svg>HoloHand</div>
+    <span class="status" id="status" data-state="loading"><i></i><span>Starting</span></span>
+  </header>
+
+  <main class="grid">
+    <section class="stage">
+      <div class="power">
+        <div>
+          <h1>Hand control</h1>
+          <p class="sub" id="power-sub">Your hand moves the cursor everywhere: any app, any site.</p>
+        </div>
+        <button class="switch big" id="enabled" role="switch" aria-checked="true" aria-label="Hand control"><i></i></button>
+      </div>
+
+      <div class="cam" id="cam">
+        <video id="video" muted playsinline></video>
+        <canvas id="skel"></canvas>
+        <div class="cam-msg" id="cam-msg" hidden></div>
+        <div class="chips"><span class="chip" id="fps">— fps</span><span class="chip">On-device</span></div>
+        <div class="flash" id="flash"></div>
+      </div>
+
+      <div class="meters" aria-label="Finger closure">
+        <div class="meter" data-f="0"><span class="m-name">Index</span><span class="m-act">Left click · drag</span><div class="m-bar"><b></b><em></em></div></div>
+        <div class="meter" data-f="1"><span class="m-name">Middle</span><span class="m-act">Right click</span><div class="m-bar"><b></b><em></em></div></div>
+        <div class="meter" data-f="3"><span class="m-name">Pinky</span><span class="m-act">Hold + move up/down to zoom</span><div class="m-bar"><b></b><em></em></div></div>
+      </div>
+      <p class="hint"><kbd>Ctrl</kbd> <kbd>Alt</kbd> <kbd>H</kbd> pauses or resumes from anywhere. HoloHand keeps running in the tray when you close this window.</p>
+    </section>
+
+    <section class="settings" id="settings">
+      <h2>Feel</h2>
+      <label class="row slider"><span><b>Sensitivity</b><small>Higher = less hand travel to reach the screen edges</small></span><input type="range" min="1" max="10" step="1" data-k="sensitivity" /><output></output></label>
+      <label class="row slider"><span><b>Steadiness</b><small>Higher = calmer cursor, lower = snappier</small></span><input type="range" min="1" max="10" step="1" data-k="smoothing" /><output></output></label>
+      <label class="row slider"><span><b>Click when fingers are</b><small>How closed a pinch must be to count</small></span><input type="range" min="60" max="97" step="1" data-k="pinchAt" data-unit="%" /><output></output></label>
+      <label class="row slider"><span><b>Scroll speed</b></span><input type="range" min="1" max="10" step="1" data-k="scrollSpeed" /><output></output></label>
+      <label class="row"><span><b>Natural scrolling</b><small>Content follows your hand, like a touchscreen</small></span><button class="switch" role="switch" data-k="naturalScroll"><i></i></button></label>
+
+      <h2>Gestures</h2>
+      <label class="row"><span><b>Index + thumb tap</b><small>Left click. Tap twice for a double-click</small></span><button class="switch" role="switch" data-k="gestures.leftClick"><i></i></button></label>
+      <label class="row"><span><b>Index + thumb hold and move</b><small>Drag, select text, move windows</small></span><button class="switch" role="switch" data-k="gestures.drag"><i></i></button></label>
+      <label class="row"><span><b>Middle + thumb tap</b><small>Right click</small></span><button class="switch" role="switch" data-k="gestures.rightClick"><i></i></button></label>
+      <label class="row"><span><b>Pinky + thumb, move up or down</b><small>Zoom in or out (Ctrl + wheel)</small></span><button class="switch" role="switch" data-k="gestures.zoom"><i></i></button></label>
+      <label class="row"><span><b>Open palm and move</b><small>Scroll any window, with momentum</small></span><button class="switch" role="switch" data-k="gestures.scroll"><i></i></button></label>
+      <label class="row"><span><b>Flick</b><small>Quick sideways or up/down flick of the hand</small></span><button class="switch" role="switch" data-k="gestures.swipe"><i></i></button></label>
+      <label class="row"><span><b>Flick does</b></span>
+        <select data-k="swipeAction">
+          <option value="arrows">Arrow keys (slides, photos)</option>
+          <option value="history">Back / forward</option>
+          <option value="desktops">Switch desktops</option>
+          <option value="media">Media: next, previous, play</option>
+          <option value="off">Nothing</option>
+        </select></label>
+
+      <h2>Sound and look</h2>
+      <label class="row"><span><b>Click sounds</b></span><button class="switch" role="switch" data-k="sounds"><i></i></button></label>
+      <label class="row slider"><span><b>Volume</b></span><input type="range" min="0" max="1" step="0.05" data-k="volume" data-unit="%" /><output></output></label>
+      <label class="row"><span><b>Glow around the cursor</b><small>Shows how close each pinch is to clicking</small></span><button class="switch" role="switch" data-k="halo"><i></i></button></label>
+
+      <h2>Camera</h2>
+      <label class="row"><span><b>Camera</b></span><select data-k="cameraId" id="cameras"><option value="">Default camera</option></select></label>
+      <label class="row"><span><b>Tracking</b><small>Smooth uses one hand. Two-hand zoom needs Full</small></span>
+        <select data-k="performance">
+          <option value="balanced">Smooth (recommended)</option>
+          <option value="quality">Full, two hands</option>
+          <option value="battery">Battery saver</option>
+        </select></label>
+      <label class="row"><span><b>Hand</b></span>
+        <select data-k="hand">
+          <option value="auto">Whichever I raise</option>
+          <option value="right">Right hand only</option>
+          <option value="left">Left hand only</option>
+        </select></label>
+      <label class="row"><span><b>Screen</b></span><select data-k="displayId" id="displays"></select></label>
+
+      <h2>System</h2>
+      <label class="row" id="login-row"><span><b>Start with Windows</b><small>Starts quietly in the tray</small></span><button class="switch" role="switch" data-k="launchAtLogin"><i></i></button></label>
+      <p class="foot">Video never leaves this computer. No account, no analytics. <span id="ver"></span></p>
+    </section>
+  </main>
+
+  <div class="welcome" id="welcome" hidden>
+    <div class="card">
+      <p class="eyebrow">Welcome to HoloHand</p>
+      <h2>Your hand is the mouse now.</h2>
+      <p>Raise one hand, palm toward the camera, about an arm's length away. Small movements go a long way. Everything runs on this computer: the camera picture never leaves it.</p>
+      <ul class="cheats">
+        <li><i>↖</i><b>Point</b><span>Move the cursor</span></li>
+        <li><i>IT</i><b>Index + thumb</b><span>Click, or hold to drag</span></li>
+        <li><i>MT</i><b>Middle + thumb</b><span>Right click</span></li>
+        <li><i>PT</i><b>Pinky + thumb</b><span>Zoom: move up or down</span></li>
+        <li><i>✋︎</i><b>Open palm</b><span>Scroll</span></li>
+        <li><i>⇆</i><b>Flick</b><span>Next / previous</span></li>
+      </ul>
+      <button class="primary" id="welcome-go">Try it: pinch to click me</button>
+    </div>
+  </div>
+  <script type="module" src="./panel.ts"></script>
+</body>
+</html>

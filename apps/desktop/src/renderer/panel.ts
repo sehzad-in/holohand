@@ -1,0 +1,205 @@
+import '@fontsource-variable/unbounded';
+import '@fontsource-variable/hanken-grotesk';
+import './panel.css';
+import type { DesktopApi } from '../preload/preload';
+import type { Settings, Telemetry } from '../shared/types';
+
+declare global { interface Window { holohand: DesktopApi } }
+const api = window.holohand;
+const $ = <T extends HTMLElement = HTMLElement>(sel: string) => document.querySelector(sel) as T;
+
+let settings: Settings;
+let previewStream: MediaStream | null = null;
+let previewCam = '\u0000';
+let mainDisplay = 0;
+
+// ---------- settings binding ----------
+const get = (k: string): unknown => k.split('.').reduce<unknown>((o, p) => (o as Record<string, unknown>)?.[p], settings);
+function patchFor(k: string, v: unknown): Partial<Settings> {
+  const [a, b] = k.split('.');
+  if (b) return { [a]: { ...(settings as unknown as Record<string, object>)[a], [b]: v } } as Partial<Settings>;
+  return { [a]: v } as Partial<Settings>;
+}
+const set = async (k: string, v: unknown) => { settings = await api.setSettings(patchFor(k, v)); render(); };
+
+function fmt(el: HTMLInputElement) {
+  const v = Number(el.value), unit = el.dataset.unit;
+  if (unit === '%') return Math.round(v * 100) + '%';
+  return unit ? `${v}${unit}` : String(v);
+}
+function paintRange(el: HTMLInputElement) {
+  const min = Number(el.min), max = Number(el.max);
+  el.style.setProperty('--p', ((Number(el.value) - min) / (max - min)) * 100 + '%');
+  (el.nextElementSibling as HTMLOutputElement).textContent = fmt(el);
+}
+
+for (const el of document.querySelectorAll<HTMLElement>('[data-k]')) {
+  const k = el.dataset.k!;
+  if (el instanceof HTMLInputElement) {
+    el.addEventListener('input', () => { paintRange(el); set(k, Number(el.value)); });
+  } else if (el instanceof HTMLSelectElement) {
+    el.addEventListener('change', () => set(k, k === 'displayId' ? Number(el.value) : el.value));
+  } else if (el.classList.contains('switch')) {
+    el.addEventListener('click', (e) => { e.preventDefault(); set(k, !get(k)); });
+  }
+}
+$('#enabled').addEventListener('click', () => set('enabled', !settings.enabled));
+
+function render() {
+  for (const el of document.querySelectorAll<HTMLElement>('[data-k]')) {
+    const v = get(el.dataset.k!);
+    if (el instanceof HTMLInputElement) { if (document.activeElement !== el) el.value = String(v); paintRange(el); }
+    else if (el instanceof HTMLSelectElement) {
+      el.value = String(v);
+      if (el.id === 'displays' && el.selectedIndex < 0) el.value = String(mainDisplay);
+    }
+    else el.setAttribute('aria-checked', String(!!v));
+  }
+  $('#enabled').setAttribute('aria-checked', String(settings.enabled));
+  $('#power-sub').textContent = settings.enabled
+    ? 'Your hand moves the cursor everywhere: any app, any site.'
+    : 'Paused. Your mouse and keyboard work as usual.';
+  for (const m of document.querySelectorAll<HTMLElement>('.meter em')) m.style.left = settings.pinchAt + '%';
+  $('#cam').classList.toggle('off', !settings.enabled);
+  syncPreview();
+}
+
+// ---------- camera preview (the engine runs in the overlay; this is only the picture) ----------
+async function syncPreview() {
+  const want = settings.enabled && !document.hidden ? settings.cameraId : null;
+  if (want === previewCam) return;
+  previewCam = want ?? '\u0000';
+  previewStream?.getTracks().forEach((t) => t.stop());
+  previewStream = null;
+  const v = $<HTMLVideoElement>('#video');
+  if (want === null) { v.srcObject = null; return; }
+  try {
+    previewStream = await navigator.mediaDevices.getUserMedia({ video: { deviceId: want ? { exact: want } : undefined, width: { ideal: 640 }, height: { ideal: 480 } } });
+    v.srcObject = previewStream;
+    await v.play().catch(() => {});
+    listCameras();
+  } catch { /* the overlay reports camera errors */ }
+}
+document.addEventListener('visibilitychange', () => settings && syncPreview());
+
+async function listCameras() {
+  const sel = $<HTMLSelectElement>('#cameras');
+  const devs = (await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind === 'videoinput');
+  sel.innerHTML = '<option value="">Default camera</option>' + devs.map((d, i) => `<option value="${d.deviceId}">${esc(d.label || 'Camera ' + (i + 1))}</option>`).join('');
+  sel.value = settings.cameraId;
+}
+const esc = (s: string) => s.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
+
+// ---------- live telemetry ----------
+const skel = $<HTMLCanvasElement>('#skel');
+const sctx = skel.getContext('2d')!;
+const EDGES = '0112233405566778599aabbc9ddeeffgdhhiijjk0h';
+const PAIRS: [number, number][] = [];
+for (let i = 0; i < EDGES.length; i += 2) PAIRS.push([parseInt(EDGES[i], 36), parseInt(EDGES[i + 1], 36)]);
+const TIP_COLOR: Record<number, string> = { 8: '#8ff5e1', 12: '#ffc27a', 20: '#ff8fd8', 4: '#f2eff8' };
+const LABEL: Record<string, string> = { click: 'Click', 'right-click': 'Right click', drag: 'Dragging', zoom: 'Zoom', 'swipe-left': 'Flick ←', 'swipe-right': 'Flick →', 'swipe-up': 'Flick ↑', 'swipe-down': 'Flick ↓' };
+const STATUS: Record<Telemetry['status'], string> = { loading: 'Starting', running: 'Tracking', paused: 'Paused', nocamera: 'No camera', denied: 'Camera blocked', error: 'Error' };
+let lastGesture = '';
+
+function drawSkeleton(t: Telemetry) {
+  const r = skel.getBoundingClientRect(), dpr = devicePixelRatio || 1;
+  if (skel.width !== Math.round(r.width * dpr)) { skel.width = Math.round(r.width * dpr); skel.height = Math.round(r.height * dpr); }
+  const W = skel.width, H = skel.height;
+  sctx.clearRect(0, 0, W, H);
+  // object-fit: cover mapping for a 4:3 camera image
+  const ca = 4 / 3, ea = W / H;
+  const sw = ea > ca ? W : H * ca, sh = ea > ca ? W / ca : H;
+  const ox = (W - sw) / 2, oy = (H - sh) / 2;
+  const P = (p: { x: number; y: number }) => [ox + p.x * sw, oy + p.y * sh];
+  sctx.lineCap = 'round';
+  for (const hand of t.landmarks) {
+    sctx.strokeStyle = 'rgba(233,222,252,.75)';
+    sctx.lineWidth = 2.2 * dpr;
+    sctx.beginPath();
+    for (const [a, b] of PAIRS) { const [x1, y1] = P(hand[a]); const [x2, y2] = P(hand[b]); sctx.moveTo(x1, y1); sctx.lineTo(x2, y2); }
+    sctx.stroke();
+    for (let i = 0; i < hand.length; i++) {
+      const [x, y] = P(hand[i]);
+      const c = TIP_COLOR[i];
+      sctx.fillStyle = c || 'rgba(157,178,255,.9)';
+      sctx.shadowColor = c || 'transparent';
+      sctx.shadowBlur = c ? 12 * dpr : 0;
+      sctx.beginPath();
+      sctx.arc(x, y, (c ? 5 : 3) * dpr, 0, Math.PI * 2);
+      sctx.fill();
+    }
+    sctx.shadowBlur = 0;
+  }
+}
+
+api.onTelemetry((t) => {
+  const st = $('#status');
+  st.dataset.state = t.status;
+  st.querySelector('span')!.textContent = t.status === 'running' ? (t.hands ? 'Hand found' : 'Show your hand') : STATUS[t.status];
+  $('#fps').textContent = t.status === 'running' ? `${t.fps} fps · ${t.delegate || '…'}` : STATUS[t.status];
+  const msg = $('#cam-msg');
+  const showMsg = t.status !== 'running' && t.status !== 'paused' && !!t.message;
+  msg.hidden = !showMsg;
+  if (showMsg) msg.textContent = t.message!;
+  const thr = settings ? settings.pinchAt / 100 : 0.85;
+  for (const m of document.querySelectorAll<HTMLElement>('.meter')) {
+    const v = t.fingers[Number(m.dataset.f)] || 0;
+    (m.querySelector('b') as HTMLElement).style.width = Math.min(100, v * 100) + '%';
+    m.classList.toggle('hit', v >= thr);
+  }
+  if (t.gesture && t.gesture !== lastGesture) {
+    const f = $('#flash');
+    f.textContent = LABEL[t.gesture] || t.gesture;
+    f.classList.add('on');
+    setTimeout(() => f.classList.remove('on'), 700);
+  }
+  lastGesture = t.gesture;
+  drawSkeleton(t);
+});
+
+// ---------- first run ----------
+type Pt = [number, number];
+const BASE: Pt[] = [[50, 92], [36, 84], [26, 74], [19, 64], [14, 55], [38, 56], [35, 40], [33, 30], [32, 21], [50, 54], [50, 36], [50, 25], [50, 15], [61, 56], [63, 40], [64, 30], [65, 22], [71, 61], [75, 49], [77, 41], [79, 34]];
+function handSvg(kind: 'point' | 'index' | 'middle' | 'pinky' | 'open' | 'flick'): string {
+  const p = BASE.map((q) => [...q] as Pt);
+  const curl = (mcp: number) => { const [x, y] = p[mcp]; p[mcp + 1] = [x + 1, y - 7]; p[mcp + 2] = [x + 3, y - 2]; p[mcp + 3] = [x + 2, y + 3]; };
+  const touch = (mcp: number, m: Pt) => {
+    const [x, y] = p[mcp];
+    for (let i = 1; i <= 3; i++) p[mcp + i] = [x + ((m[0] - x) * i) / 3, y + ((m[1] - y) * i) / 3 - (i === 2 ? 4 : 0)];
+    p[3] = [(p[2][0] + m[0]) / 2 - 2, (p[2][1] + m[1]) / 2 + 2]; p[4] = m;
+  };
+  if (kind === 'point') { curl(9); curl(13); curl(17); }
+  if (kind === 'index') touch(5, [24, 42]);
+  if (kind === 'middle') touch(9, [33, 44]);
+  if (kind === 'pinky') touch(17, [50, 62]);
+  const hi: Record<string, number[]> = { index: [4, 8], middle: [4, 12], pinky: [4, 20], point: [8] };
+  const col: Record<string, string> = { index: '#8ff5e1', middle: '#ffc27a', pinky: '#ff8fd8', point: '#8ff5e1', open: '#9db2ff', flick: '#e59cff' };
+  const lines = PAIRS.map(([a, b]) => `M${p[a][0]} ${p[a][1]}L${p[b][0]} ${p[b][1]}`).join('');
+  const dots = (hi[kind] || []).map((i) => `<circle cx="${p[i][0]}" cy="${p[i][1]}" r="5" fill="${col[kind]}"/>`).join('');
+  const extra = kind === 'flick' ? `<path d="M8 30h22M8 30l6-5M8 30l6 5" stroke="${col.flick}" stroke-width="4" fill="none" stroke-linecap="round"/>`
+    : kind === 'open' ? `<path d="M90 40v26M90 40l-5 6M90 40l5 6M90 66l-5-6M90 66l5-6" stroke="${col.open}" stroke-width="3.4" fill="none" stroke-linecap="round"/>` : '';
+  return `<svg viewBox="0 0 100 100"><path d="${lines}" stroke="rgba(233,222,252,.8)" stroke-width="4.5" stroke-linecap="round" fill="none"/>${dots}${extra}</svg>`;
+}
+const kinds = ['point', 'index', 'middle', 'pinky', 'open', 'flick'] as const;
+document.querySelectorAll('.cheats i').forEach((el, i) => (el.innerHTML = handSvg(kinds[i])));
+
+$('#welcome-go').addEventListener('click', async () => {
+  $('#welcome').hidden = true;
+  await set('onboarded', true);
+});
+
+// ---------- boot ----------
+(async () => {
+  settings = await api.getSettings();
+  const info = await api.info();
+  const displays = info.displays as { id: number; label: string; size: string }[];
+  mainDisplay = displays.find((d) => d.label.includes('(main)'))?.id ?? 0;
+  $<HTMLSelectElement>('#displays').innerHTML = displays.map((d) => `<option value="${d.id}">${esc(d.label)} · ${d.size}</option>`).join('');
+  $('#ver').textContent = `v${info.version} · input: ${info.backend}`;
+  if (info.platform === 'linux') $('#login-row').hidden = true;
+  if (info.platform === 'darwin') $('#login-row b').textContent = 'Open at login';
+  if (!settings.onboarded) $('#welcome').hidden = false;
+  render();
+  listCameras();
+})();
+api.onSettings((s) => { settings = s; render(); });
