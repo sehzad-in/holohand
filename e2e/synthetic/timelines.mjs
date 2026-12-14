@@ -28,7 +28,32 @@ const PINCH = { pinch: 1, index: 0.5 };
 const FIST = { index: 1, middle: 1, ring: 1, pinky: 1, thumbFold: 1, pinch: 0 };
 const RELAX = { index: 0.35, middle: 0.45, ring: 0.5, pinky: 0.55, thumbFold: 0.4, pinch: 0 };
 
+// How real people pinch: the other three fingers loosely curl while thumb meets index.
+const CURLED = { index: 0.45, middle: 0.75, ring: 0.85, pinky: 0.9, thumbFold: 0.4, pinch: 0 };
+const MID = { pinch: 1, pinchTo: 1, index: 0.15, middle: 0.55, ring: 0.45, pinky: 0.45 };
+const PINKY = { pinch: 1, pinchTo: 3, index: 0.15, middle: 0.25, ring: 0.55, pinky: 0.8 };
+
 export const timelines = {
+  /** Real-world pinch: other fingers curled, the thumb only nearly touches (85% closed), one click per loop. */
+  'pinch-curled': {
+    duration: 4,
+    at: (t) => [kf(t, [[0, { ...CURLED, y: -2 }], [1.4, { ...CURLED, y: -2 }], [1.75, { ...CURLED, ...PINCH, pinch: 0.85, y: -2 }], [2.3, { ...CURLED, ...PINCH, pinch: 0.85, y: -2 }], [2.65, { ...CURLED, y: -2 }], [4, { ...CURLED, y: -2 }]])],
+  },
+  /** Thumb meets the middle finger: right click. */
+  'right-click': {
+    duration: 4,
+    at: (t) => [kf(t, [[0, { ...RELAX, y: -2 }], [1.4, { ...RELAX, y: -2 }], [1.75, { ...RELAX, ...MID, y: -2 }], [2.4, { ...RELAX, ...MID, y: -2 }], [2.75, { ...RELAX, y: -2 }], [4, { ...RELAX, y: -2 }]])],
+  },
+  /** Thumb meets the pinky, hand rises (zoom in) then lowers, release. */
+  'pinky-zoom': {
+    duration: 5,
+    at: (t) => [kf(t, [[0, { ...RELAX, y: -4 }], [1.0, { ...RELAX, y: -4 }], [1.35, { ...RELAX, ...PINKY, y: -4 }], [1.6, { ...RELAX, ...PINKY, y: -4 }], [2.6, { ...RELAX, ...PINKY, y: 5 }], [2.9, { ...RELAX, ...PINKY, y: 5 }], [3.4, { ...RELAX, y: 5 }], [5, { ...RELAX, y: -4 }]])],
+  },
+  /** A lazy flick: relaxed hand, shorter and slower than the textbook one. Should still swipe. */
+  'swipe-lazy': {
+    duration: 3,
+    at: (t) => [kf(t, [[0, { ...RELAX, index: 0.15, middle: 0.2, ring: 0.25, pinky: 0.3, x: 5, y: -2 }], [1.0, { ...RELAX, index: 0.15, middle: 0.2, ring: 0.25, pinky: 0.3, x: 5, y: -2 }], [1.35, { ...RELAX, index: 0.15, middle: 0.2, ring: 0.25, pinky: 0.3, x: -5, y: -2 }], [2.2, { ...RELAX, index: 0.15, middle: 0.2, ring: 0.25, pinky: 0.3, x: -5, y: -2 }], [3, { ...RELAX, index: 0.15, middle: 0.2, ring: 0.25, pinky: 0.3, x: 5, y: -2 }]])],
+  },
   /** Hand held still in the middle, one pinch-click per loop. */
   'pinch-click': {
     duration: 4,

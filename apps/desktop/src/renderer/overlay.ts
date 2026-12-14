@@ -41,7 +41,7 @@ const sounds = new Sounds();
 // ---------- cursor halo ----------
 const canvas = document.getElementById('halo') as HTMLCanvasElement;
 const ctx = canvas.getContext('2d')!;
-const cur = { x: 0.5, y: 0.5, tx: 0.5, ty: 0.5, visible: false, alpha: 0, lastSent: { x: -1, y: -1 } };
+const cur = { x: 0.5, y: 0.5, tx: 0.5, ty: 0.5, vx: 0, vy: 0, t: 0, visible: false, alpha: 0, lastSent: { x: -1, y: -1 } };
 const ripples: { x: number; y: number; t: number; color: string }[] = [];
 const FINGER_COLOR: Record<string, string> = { index: '#8ff5e1', middle: '#ffc27a', pinky: '#ff8fd8' };
 
@@ -73,7 +73,7 @@ function drawHalo(now: number) {
   const s = engine?.state as unknown as { pinch: number; fingers?: number[]; scrolling: boolean; dragging: boolean; pose: string };
   const fingers = s?.fingers || [s?.pinch || 0, 0, 0, 0];
   const x = cur.x * W, y = cur.y * H;
-  const thr = (settings?.pinchAt ?? 85) / 100;
+  const thr = (engine?.state as unknown as { threshold?: number })?.threshold ?? (settings?.pinchAt ?? 85) / 100;
   // Strongest finger decides colour + progress ring.
   const names = ['index', 'middle', 'ring', 'pinky'];
   let fi = 0;
@@ -117,7 +117,15 @@ function send(actions: InputAction[]) {
   if (!actions.length || !settings.enabled) return;
   const out: InputAction[] = [];
   for (const a of actions) {
-    if (a.t === 'move') { cur.tx = a.x; cur.ty = a.y; continue; }
+    if (a.t === 'move') {
+      // Target velocity, used to lead the cursor between camera frames.
+      const now = performance.now(), dt = Math.max(16, now - cur.t);
+      cur.vx = cur.vx * 0.5 + ((a.x - cur.tx) / dt) * 0.5;
+      cur.vy = cur.vy * 0.5 + ((a.y - cur.ty) / dt) * 0.5;
+      cur.t = now;
+      cur.tx = a.x; cur.ty = a.y;
+      continue;
+    }
     // Anything that acts at a point snaps the cursor to its target first.
     if (a.t === 'click' || a.t === 'down') {
       cur.x = cur.tx; cur.y = cur.ty;
@@ -137,8 +145,12 @@ function animate(now: number) {
   if (settings?.enabled && cur.visible) {
     // ~25 ms time constant: hides the camera's 30 fps stepping without adding noticeable lag.
     const k = 1 - Math.exp(-dt / 25);
-    cur.x += (cur.tx - cur.x) * k;
-    cur.y += (cur.ty - cur.y) * k;
+    // Lead the target by up to 40 ms along its velocity (not while pinching, so clicks land where aimed).
+    const st = engine?.state as unknown as { pinching?: boolean; scrolling?: boolean } | undefined;
+    const lead = st?.pinching || st?.scrolling ? 0 : Math.min(40, Math.max(0, now - cur.t));
+    const tx = Math.min(1, Math.max(0, cur.tx + cur.vx * lead)), ty = Math.min(1, Math.max(0, cur.ty + cur.vy * lead));
+    cur.x += (tx - cur.x) * k;
+    cur.y += (ty - cur.y) * k;
     if (Math.abs(cur.x - cur.lastSent.x) > 0.0002 || Math.abs(cur.y - cur.lastSent.y) > 0.0002) {
       cur.lastSent = { x: cur.x, y: cur.y };
       api.input([{ t: 'move', x: cur.x, y: cur.y }]);

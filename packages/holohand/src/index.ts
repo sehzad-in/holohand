@@ -79,7 +79,7 @@ class Controller {
   private lastDetect = 0;
   private slowSince = 0;
   private startedAt = 0;
-  private cur = { x: innerWidth / 2, y: innerHeight / 2, tx: innerWidth / 2, ty: innerHeight / 2, hover: false };
+  private cur = { x: innerWidth / 2, y: innerHeight / 2, tx: innerWidth / 2, ty: innerHeight / 2, vx: 0, vy: 0, t: 0, hover: false };
   private hoverEl: Element | null = null;
   private inertia = { vx: 0, vy: 0, lt: 0, active: false };
   private coachStage = 0;
@@ -90,7 +90,8 @@ class Controller {
   constructor(opts: Partial<HoloHandOptions>) {
     this.o = { ...DEFAULTS, ...opts, engine: { ...opts.engine } };
     this.engine = new GestureEngine({ ...defaultEngineOptions, ...this.o.engine });
-    this.perf = this.o.performance === 'auto' ? 'balanced' : this.o.performance;
+    // Auto starts at full camera rate and only steps down if the device can't keep up.
+    this.perf = this.o.performance === 'auto' ? 'quality' : this.o.performance;
   }
 
   on(type: string, fn: Listener) {
@@ -221,7 +222,7 @@ class Controller {
   };
 
   private autoPerf(now: number) {
-    if (this.o.performance !== 'auto' || this.perf !== 'balanced' || now - this.startedAt < 4000) return;
+    if (this.o.performance !== 'auto' || this.perf === 'low' || now - this.startedAt < 4000) return;
     if (this.fps >= 17) { this.slowSince = 0; return; }
     if (!this.slowSince) this.slowSince = now;
     if (now - this.slowSince > 3000) {
@@ -264,9 +265,14 @@ class Controller {
           cl?.setAttribute('data-holohand-hover', '');
           this.hoverEl = cl;
         }
-        this.cur.tx = px;
-        this.cur.ty = py;
-        this.cur.hover = !!cl;
+        const c = this.cur, dt = Math.max(16, t - c.t);
+        // Velocity of the target, for predicting between camera frames (detection often runs at 15-30 fps).
+        c.vx = c.vx * 0.5 + ((px - c.tx) / dt) * 0.5;
+        c.vy = c.vy * 0.5 + ((py - c.ty) / dt) * 0.5;
+        c.t = t;
+        c.tx = px;
+        c.ty = py;
+        c.hover = !!cl;
         if (syn) this.synth.move(px, py);
         break;
       }
@@ -274,7 +280,8 @@ class Controller {
         this.visible = true;
         this.cur.x = this.cur.tx = px;
         this.cur.y = this.cur.ty = py;
-        if (o.coach && this.coachStage === 0) { this.coachStage = 1; this.overlay.coach('🤏 Pinch thumb and index to click'); }
+        this.cur.vx = this.cur.vy = 0;
+        if (o.coach && this.coachStage === 0) { this.coachStage = 1; this.overlay.coach('🤏 Thumb + index to click  ·  thumb + middle to right-click'); }
         break;
       case 'handlost':
         this.visible = false;
@@ -283,11 +290,20 @@ class Controller {
         break;
       case 'pinchstart':
         px = this.cur.tx; py = this.cur.ty;
-        if (syn) this.synth.press(px, py);
+        // Only index pinches press the left button; middle is right click, pinky is zoom.
+        if (syn && ev.finger === 'index') this.synth.press(px, py);
         break;
       case 'pinchend':
         px = this.cur.tx; py = this.cur.ty;
-        if (syn) this.synth.release(px, py, tapped);
+        if (syn && ev.finger === 'index') this.synth.release(px, py, tapped);
+        break;
+      case 'rightclick':
+        px = this.cur.tx; py = this.cur.ty;
+        if (syn) this.synth.context(px, py);
+        this.overlay.ripple(px, py);
+        break;
+      case 'zoom':
+        if (syn && o.twoHandZoom && Math.abs(ev.delta) > 0.001) this.synth.scroll(px, py, 0, -ev.delta * 400, true);
         break;
       case 'dragend':
       case 'twohandend':
@@ -298,7 +314,7 @@ class Controller {
         }
         if (o.coach && this.coachStage === 1) {
           this.coachStage = 2;
-          this.overlay.coach('✋ Open palm to scroll  ·  👋 Flick to swipe  ·  🙌 Two pinches to zoom');
+          this.overlay.coach('✋ Open palm to scroll  ·  👋 Flick to swipe  ·  🤙 Thumb + pinky, move up or down to zoom');
           setTimeout(() => this.coachStage === 2 && (this.overlay.coach(null), (this.coachStage = 3)), 5000);
         }
         break;
@@ -331,9 +347,12 @@ class Controller {
 
   private render(now: number) {
     const c = this.cur, s = this.engine.state;
-    const k = reduced() ? 1 : 0.5;
-    c.x += (c.tx - c.x) * k;
-    c.y += (c.ty - c.y) * k;
+    const k = reduced() ? 1 : 0.55;
+    // Lead the target by up to 40 ms along its velocity, so the cursor doesn't stall and jump between camera frames.
+    const lead = s.pinching || s.scrolling ? 0 : Math.min(40, Math.max(0, now - c.t));
+    const tx = c.tx + c.vx * lead, ty = c.ty + c.vy * lead;
+    c.x += (tx - c.x) * k;
+    c.y += (ty - c.y) * k;
     this.overlay.setCursor({ ...s, visible: this.visible, hover: c.hover }, c.x, c.y);
     const i = this.inertia;
     if (i.active) {

@@ -106,7 +106,10 @@ describe('engineOptions', () => {
   it('uses the finger-aware options when the engine has them', () => {
     const o = engineOptions(mergeSettings(S, { sensitivity: 10, pinchAt: 90 }), { sensitivity: 0.5, pinchAt: 0.85 });
     expect(o.sensitivity).toBe(1);
-    expect(o.pinchAt).toBe(0.9);
+    // The engine shifts pinchAt by (sensitivity - 0.5) * 0.3; the desktop pre-compensates so the slider value is exact.
+    expect((o.pinchAt as number) - ((o.sensitivity as number) - 0.5) * 0.3).toBeCloseTo(0.9);
+    const off = engineOptions(mergeSettings(S, { gestures: { ...S.gestures, rightClick: false, zoom: false } }), { pinchAt: 0.85 });
+    expect(off.fingers).toEqual({ index: true, middle: false, pinky: false });
   });
   it('falls back to zone size + pinch thresholds on the current engine', () => {
     const lo = engineOptions(mergeSettings(S, { sensitivity: 1 }), {}) as { zone: { scale: number }; pinchEnter: number; pinchExit: number };

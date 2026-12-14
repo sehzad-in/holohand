@@ -12,7 +12,7 @@ import { makeVideos, videoPath } from '../../../../e2e/synthetic/make-videos.mjs
 
 const APP = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 test.describe.configure({ mode: 'serial' });
-test.beforeAll(async () => { await makeVideos(['pinch-click', 'pinch-drag', 'palm-scroll', 'swipe']); });
+test.beforeAll(async () => { await makeVideos(['pinch-click', 'pinch-curled', 'pinch-drag', 'palm-scroll', 'swipe', 'swipe-lazy', 'right-click', 'pinky-zoom']); });
 
 async function run(video: string, ms: number, settings: Record<string, unknown> = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'hh-'));
@@ -38,6 +38,30 @@ test('pinch → OS left click, and the cursor moves', async () => {
   expect(actions.some((a) => a.t === 'move')).toBe(true);
   expect(actions.filter((a) => a.t === 'click' && a.b === 'left').length).toBeGreaterThanOrEqual(1);
   expect(actions.some((a) => a.t === 'down')).toBe(false);
+});
+
+test('real-world pinch (fingers curled, thumb 85% closed) → left click', async () => {
+  const { actions } = await run('pinch-curled', 9000);
+  expect(actions.filter((a) => a.t === 'click' && a.b === 'left').length).toBeGreaterThanOrEqual(1);
+  expect(actions.some((a) => a.t === 'click' && a.b === 'right')).toBe(false);
+});
+
+test('middle finger + thumb → OS right click, never a left click', async () => {
+  const { actions } = await run('right-click', 9000);
+  expect(actions.filter((a) => a.t === 'click' && a.b === 'right').length).toBeGreaterThanOrEqual(1);
+  expect(actions.some((a) => a.t === 'click' && a.b === 'left')).toBe(false);
+});
+
+test('pinky + thumb, hand up then down → Ctrl+wheel zoom in', async () => {
+  const { actions } = await run('pinky-zoom', 11000);
+  const z = actions.filter((a) => a.t === 'zoom');
+  expect(z.some((a) => a.steps > 0)).toBe(true);
+  expect(actions.some((a) => a.t === 'click')).toBe(false);
+});
+
+test('lazy flick → swipe key', async () => {
+  const { actions } = await run('swipe-lazy', 9000);
+  expect(actions.some((a) => a.t === 'keys')).toBe(true);
 });
 
 test('pinch and move → OS drag (button down, move, up)', async () => {

@@ -249,8 +249,14 @@ export function engineOptions(s: Settings, supported: Record<string, unknown>): 
   };
   if ('sensitivity' in supported) o.sensitivity = (s.sensitivity - 1) / 9;
   else o.zone = { adaptive: true, scale: 5 * Math.pow(0.84, s.sensitivity - 1), recenter: 0.12 };
-  if ('pinchAt' in supported) o.pinchAt = s.pinchAt / 100;
-  else {
+  if ('pinchAt' in supported) {
+    // The desktop has its own click-threshold slider, so sensitivity only drives reach + flicks there:
+    // cancel the engine's sensitivity shift on the pinch threshold.
+    const k = (s.sensitivity - 1) / 9 - 0.5;
+    o.pinchAt = s.pinchAt / 100 + k * 0.3;
+    o.pinchRelease = Math.max(0.4, s.pinchAt / 100 - 0.2);
+    o.fingers = { index: s.gestures.leftClick || s.gestures.drag, middle: s.gestures.rightClick, pinky: s.gestures.zoom };
+  } else {
     // Old engine: closure = (1.1 - ratio) / (1.1 - pinchEnter). Fire when the fingers are pinchAt % closed.
     const enter = 1.1 - (s.pinchAt / 100) * 0.75;
     o.pinchEnter = enter;

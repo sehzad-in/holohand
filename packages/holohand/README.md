@@ -30,13 +30,24 @@ Gestures also arrive as `holohand:*` DOM events and as ordinary pointer, wheel a
 
 | Gesture | Event |
 | --- | --- |
-| Pinch | `pinch` (click) |
-| Pinch and move | `dragstart` / `drag` / `dragend` |
+| Thumb + index | `pinch` (click) |
+| Thumb + index, move | `dragstart` / `drag` / `dragend` |
+| Thumb + middle | `rightclick` |
+| Thumb + pinky, raise or lower | `zoom` (scale) |
 | Open palm | `scroll` |
 | Flick | `swipe` (left, right, up, down) |
 | Fist | `fist` / `fistend` |
 | Two-hand pinch | `twohand` (scale, rotation) |
 
-28.9 KB minified, zero runtime dependencies. Hand tracking by [MediaPipe](https://ai.google.dev/edge/mediapipe/solutions/vision/hand_landmarker), lazy-loaded; self-host it with `assetsBase`.
+### Optional sound effects
+
+```js
+import { attachSounds } from 'holohand/sounds';
+const sfx = attachSounds(HoloHand, { volume: 0.6 }); // call from a click; sfx.setMuted(true) to silence
+```
+
+Synthesized at runtime with Web Audio (no audio files). Script tag: load `dist/holohand-sounds.js` after `holohand.js`, then call `HoloHand.sounds()`.
+
+31.6 KB minified, zero runtime dependencies. Hand tracking by [MediaPipe](https://ai.google.dev/edge/mediapipe/solutions/vision/hand_landmarker), lazy-loaded; self-host it with `assetsBase`.
 
 MIT © Sehzad
