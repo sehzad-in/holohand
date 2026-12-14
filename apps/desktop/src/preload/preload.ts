@@ -8,6 +8,8 @@ const api = {
   info: () => ipcRenderer.invoke('app:info'),
   input: (actions: InputAction[]) => ipcRenderer.send('input', actions),
   release: () => ipcRenderer.send('input:release'),
+  alive: () => ipcRenderer.send('alive'),
+  onCameraRestart: (fn: () => void) => { ipcRenderer.on('camera:restart', () => fn()); },
   telemetry: (t: Telemetry) => ipcRenderer.send('telemetry', t),
   onTelemetry: (fn: (t: Telemetry) => void) => { ipcRenderer.on('telemetry', (_e, t) => fn(t)); },
   openPanel: () => ipcRenderer.send('panel:open'),

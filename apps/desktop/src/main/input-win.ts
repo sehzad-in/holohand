@@ -117,8 +117,9 @@ export function createWindowsBackend(koffi: any): InputBackend {
       send([key(VK.ctrl, false), mouse(WHEEL, 0, 0, 120 * n), key(VK.ctrl, true)]);
     },
     keys(combo) {
-      const vks = combo.map((k) => VK[k.toLowerCase()] ?? 0).filter(Boolean);
-      if (!vks.length) return;
+      // All or nothing: a half-mapped combo (say Win without its D) would do something else entirely.
+      const vks = comboToVk(combo);
+      if (!vks) return;
       send([...vks.map((v) => key(v, false)), ...vks.slice().reverse().map((v) => key(v, true))]);
     },
   };
@@ -126,8 +127,25 @@ export function createWindowsBackend(koffi: any): InputBackend {
 
 export const VK: Record<string, number> = {
   ctrl: 0x11, shift: 0x10, alt: 0x12, win: 0x5b, tab: 0x09, esc: 0x1b, enter: 0x0d, space: 0x20,
+  backspace: 0x08, delete: 0x2e, home: 0x24, end: 0x23, insert: 0x2d, printscreen: 0x2c,
   left: 0x25, up: 0x26, right: 0x27, down: 0x28, pageup: 0x21, pagedown: 0x22,
-  browserback: 0xa6, browserforward: 0xa7, medianext: 0xb0, mediaprev: 0xb1, mediaplay: 0xb3,
-  volumeup: 0xaf, volumedown: 0xae,
+  browserback: 0xa6, browserforward: 0xa7, browserrefresh: 0xa8,
+  medianext: 0xb0, mediaprev: 0xb1, mediaplay: 0xb3, volumeup: 0xaf, volumedown: 0xae, volumemute: 0xad,
 };
-const EXTENDED_KEYS = new Set([0x25, 0x26, 0x27, 0x28, 0x21, 0x22, 0x5b]);
+// A–Z and 0–9 are their ASCII codes; F1–F12 start at 0x70.
+for (let c = 0; c < 26; c++) VK[String.fromCharCode(97 + c)] = 0x41 + c;
+for (let d = 0; d < 10; d++) VK[String(d)] = 0x30 + d;
+for (let f = 1; f <= 12; f++) VK['f' + f] = 0x6f + f;
+
+/** Virtual-key codes for a combo, or null if any key is unknown (nothing is sent then). */
+export function comboToVk(combo: string[]): number[] | null {
+  if (!combo.length) return null;
+  const out: number[] = [];
+  for (const k of combo) {
+    const v = VK[k.toLowerCase()];
+    if (!v) return null;
+    out.push(v);
+  }
+  return out;
+}
+const EXTENDED_KEYS = new Set([0x25, 0x26, 0x27, 0x28, 0x21, 0x22, 0x5b, 0x2e, 0x24, 0x23, 0x2d, 0x2c]);

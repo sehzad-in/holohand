@@ -25,8 +25,7 @@ body { background: radial-gradient(70% 60% at 0% 0%, rgba(157, 178, 255, 0.1), t
 /* title bar (draggable; Windows draws its own buttons on the right) */
 .bar { height: 40px; display: flex; align-items: center; gap: 14px; padding: 0 150px 0 18px; -webkit-app-region: drag; }
 .mark { display: flex; align-items: center; gap: 9px; font: 500 13px/1 var(--display); letter-spacing: 0.02em; }
-.mark svg { width: 18px; height: 18px; fill: none; stroke: var(--mint); stroke-width: 2.4; }
-.mark svg circle:last-child { fill: var(--orchid); stroke: none; }
+.mark img { width: 20px; height: 20px; border-radius: 5px; }
 .status { display: inline-flex; align-items: center; gap: 7px; padding: 4px 10px; border-radius: 99px; background: var(--card); border: 1px solid var(--line); font-size: 12px; color: var(--haze); }
 .status i { width: 7px; height: 7px; border-radius: 50%; background: var(--haze); }
 .status[data-state='running'] i { background: var(--mint); box-shadow: 0 0 10px var(--mint); }
@@ -107,3 +106,12 @@ select { min-width: 190px; max-width: 230px; padding: 8px 30px 8px 12px; border-
 @keyframes fade { from { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { *, *::before { animation: none !important; transition: none !important; } }
 @media (max-width: 920px) { .row.slider { grid-template-columns: 1fr 110px 56px; } }
+
+.row.flick { padding-top: 8px; padding-bottom: 8px; }
+.row.flick b { font-weight: 500; }
+.row .combo { font-family: var(--display); font-size: 11px; letter-spacing: .02em; }
+.row .combo.bad { color: #ff8f9a; }
+.flick-pick { display: flex; flex-direction: column; gap: 6px; align-items: stretch; }
+.flick-pick select { max-width: 260px; min-width: 230px; }
+input.custom { width: 100%; box-sizing: border-box; padding: 8px 12px; border-radius: 10px; border: 1px solid var(--line); background: #17111f; color: var(--pearl); font: inherit; user-select: text; }
+input.custom:focus { outline: 1px solid #8ff5e1; }
