@@ -1,6 +1,6 @@
 <div align="center">
 
-# HoloHand
+<img src="brand/media/readme-hero.jpg" alt="holohand. Your hands are the mouse." width="100%">
 
 **Control any webpage with your hands.** Pinch to click, open your palm to scroll, flick to swipe, stretch two hands to zoom.
 One script tag. Runs entirely in your browser. Your camera feed never leaves your device.

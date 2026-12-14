@@ -4,6 +4,12 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+### Added
+- Brand identity: the pinch mark, lowercase Unbounded wordmark, lockups, app and tray icons (`.ico`), favicon set, OG card, GitHub social card and README hero, all generated from `tools/brand` (`pnpm brand`). Guide in `docs/BRAND.md`.
+
+### Changed
+- Demo and Try page use the new mark, favicon and social card.
+
 ## [0.1.0] - 2026-12-14
 
 ### Added

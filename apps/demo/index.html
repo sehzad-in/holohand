@@ -7,11 +7,13 @@
   <meta name="description" content="Turn your webcam into a touchscreen in the air. Pinch to click, swipe, scroll and zoom on any website. Runs 100% on-device in your browser." />
   <meta property="og:title" content="HoloHand: control any webpage with your hands" />
   <meta property="og:description" content="Pinch to click. Open palm to scroll. Flick to swipe. One script tag, 100% on-device." />
-  <meta property="og:image" content="/og.png" />
+  <meta property="og:image" content="/og.jpg" />
   <meta property="og:type" content="website" />
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="theme-color" content="#07060c" />
+  <link rel="icon" href="/favicon.ico" sizes="32x32" />
   <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
   <link rel="preload" href="/mediapipe/hand_landmarker.task" as="fetch" crossorigin />
 </head>
 <body class="intro-on">
@@ -33,8 +35,7 @@
 
   <header class="bar">
     <a class="mark" href="/" aria-label="HoloHand home">
-      <svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="12.5" /><circle cx="16" cy="16" r="4.5" class="f" /><path d="M16 1.5v5M16 25.5v5M1.5 16h5M25.5 16h5" /></svg>
-      <span>HoloHand</span>
+      <img src="/mark.svg" alt="" width="30" height="30" /><span>holohand</span>
     </a>
     <nav class="scenes" aria-label="Scenes">
       <button data-scene="0" aria-current="true"><span class="ix">01</span>Deck</button>

@@ -12,3 +12,4 @@ apps/demo/public/holohand.js.map
 
 # Private launch kit, kept out of the public repo
 marketing/
+brand/.src/
