@@ -1,0 +1,22 @@
+name: Feature request
+description: A gesture, option or integration you'd like
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What are you trying to do?
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: How should it feel?
+      description: Describe the gesture or API. Sketches welcome.
+  - type: checkboxes
+    id: privacy
+    attributes:
+      label: Ground rules
+      options:
+        - label: This keeps all camera processing on-device.
+          required: true

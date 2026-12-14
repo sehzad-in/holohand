@@ -80,7 +80,7 @@ export type PerfMode = 'quality' | 'balanced' | 'low';
 export const PERF: Record<PerfMode, { w: number; h: number; fps: number }> = {
   quality: { w: 640, h: 480, fps: 60 },
   balanced: { w: 640, h: 480, fps: 30 },
-  low: { w: 320, h: 240, fps: 15 },
+  low: { w: 480, h: 360, fps: 15 },
 };
 
 export async function openCamera(video: HTMLVideoElement, mode: PerfMode): Promise<MediaStream> {

@@ -1,0 +1,24 @@
+html, body { overflow: auto; height: auto; }
+body.try { background: radial-gradient(ellipse at 80% -10%, rgba(94, 242, 255, 0.14), transparent 50%), radial-gradient(ellipse at 0% 100%, rgba(185, 140, 255, 0.1), transparent 45%), var(--void); min-height: 100%; }
+.try .bar { position: sticky; background: rgba(4, 9, 20, 0.7); backdrop-filter: blur(12px); }
+.try .bar .actions { margin-left: auto; }
+.try-main { max-width: 760px; margin: 0 auto; padding: 60px 24px 120px; }
+.try-main h1 { margin: 0 0 14px; font: 600 clamp(40px, 6vw, 72px)/0.95 var(--display); letter-spacing: -0.03em; }
+.try-main .lede { margin: 0 0 40px; max-width: 52ch; color: #c4dbe6; font-size: 18px; }
+.way { padding: 26px 0; border-top: 1px solid rgba(94, 242, 255, 0.14); }
+.way h2 { margin: 0 0 6px; font: 600 24px/1.2 var(--display); }
+.way p { margin: 0 0 14px; color: #b9d3df; max-width: 60ch; }
+.way .note { font-size: 14px; color: var(--muted); margin-top: 12px; }
+.row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.row .chip { margin: 0; }
+.primary.small { padding: 11px 18px; font-size: 15px; }
+.bookmarklet { display: inline-block; padding: 12px 20px; border-radius: 12px; background: var(--holo); color: #021018; font: 600 17px/1 var(--display); text-decoration: none; cursor: grab; box-shadow: 0 0 24px rgba(94, 242, 255, 0.45); }
+.hint { color: var(--muted); font-size: 14px; }
+input[type='url'] { flex: 1 1 320px; padding: 11px 14px; border-radius: 10px; border: 1px solid var(--edge); background: rgba(10, 22, 40, 0.7); color: var(--text); font: inherit; }
+pre { margin: 0 0 12px; padding: 16px; border-radius: 12px; background: rgba(10, 22, 40, 0.8); border: 1px solid rgba(94, 242, 255, 0.14); overflow-x: auto; font-size: 14px; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+.sandbox { position: fixed; inset: 70px 24px 24px; z-index: 40; display: grid; grid-template-rows: auto 1fr; border-radius: 18px; overflow: hidden; border: 1px solid var(--edge); box-shadow: 0 30px 120px rgba(0, 0, 0, 0.6); background: #fff; }
+.sandbox[hidden] { display: none; }
+.sandbox-bar { display: flex; justify-content: space-between; align-items: center; padding: 8px 12px; background: var(--ink); font: 500 15px/1 var(--display); }
+.sandbox-bar .chip { margin: 0; }
+.sandbox iframe { width: 100%; height: 100%; border: 0; background: #fff; }

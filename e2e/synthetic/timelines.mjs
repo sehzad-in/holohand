@@ -67,29 +67,47 @@ export const timelines = {
 
 /** Long, cinematic performance for the demo e2e and hero GIF. */
 timelines.showreel = {
-  duration: 12,
-  at: (t) => kfShow(t),
+  duration: 15,
+  at: (t) => {
+    const main = kf(t, [
+      [0, { ...RELAX, x: 0, y: -2 }],
+      [1.3, { ...RELAX, x: 0, y: -2 }],
+      [1.6, { ...RELAX, ...PINCH, x: 0, y: -2 }],
+      [1.9, { ...RELAX, ...PINCH, x: 0, y: -2 }],
+      [3.1, { ...RELAX, ...PINCH, x: -8, y: 1 }],
+      [3.4, { ...RELAX, ...PINCH, x: -8, y: 1 }],
+      [3.7, { ...RELAX, x: -8, y: 1 }],
+      [4.4, { ...OPEN, x: -2, y: -1 }],
+      [5.5, { ...OPEN, x: 8, y: -1 }],
+      [6.0, { ...OPEN, x: 8, y: -1 }],
+      [6.5, { ...OPEN, x: -10, y: -1 }],
+      [7.2, { ...RELAX, x: -6, y: -3, scale: 0.85 }],
+      [8.0, { ...RELAX, x: -7, y: -3, scale: 0.8 }],
+      [8.4, { ...RELAX, ...PINCH, x: -7, y: -3, scale: 0.8 }],
+      [8.7, { ...RELAX, ...PINCH, x: -7, y: -3, scale: 0.8 }],
+      [10.3, { ...RELAX, ...PINCH, x: -14, y: -1, scale: 0.8 }],
+      [10.8, { ...RELAX, ...PINCH, x: -14, y: -1, scale: 0.8 }],
+      [11.1, { ...RELAX, x: -12, y: -2, scale: 0.8 }],
+      [12.2, { ...RELAX, x: 0, y: -2 }],
+      [12.8, { ...FIST, x: 0, y: -2 }],
+      [13.6, { ...FIST, x: 0, y: -2 }],
+      [14.2, { ...RELAX, x: 0, y: -2 }],
+      [15, { ...RELAX, x: 0, y: -2 }],
+    ]);
+    if (t < 7.6 || t > 11.4) return [main];
+    const other = kf(t, [
+      [7.6, { ...RELAX, x: 8, y: -3, scale: 0.8 }],
+      [8.0, { ...RELAX, x: 7, y: -3, scale: 0.8 }],
+      [8.4, { ...RELAX, ...PINCH, x: 7, y: -3, scale: 0.8 }],
+      [8.7, { ...RELAX, ...PINCH, x: 7, y: -3, scale: 0.8 }],
+      [10.3, { ...RELAX, ...PINCH, x: 14, y: -5, scale: 0.8 }],
+      [10.8, { ...RELAX, ...PINCH, x: 14, y: -5, scale: 0.8 }],
+      [11.1, { ...RELAX, x: 12, y: -4, scale: 0.8 }],
+      [11.4, { ...RELAX, x: 18, y: -4, scale: 0.8 }],
+    ]);
+    return [main, { ...other, side: 'left' }];
+  },
 };
-function kfShow(t) {
-  return [kf(t, [
-    [0, { ...RELAX, x: 14, y: -6 }],
-    [1.2, { ...RELAX, x: 4, y: -1 }],
-    [1.8, { ...RELAX, x: 0, y: 0 }],
-    [2.1, { ...RELAX, ...PINCH, x: 0, y: 0 }],
-    [2.4, { ...RELAX, ...PINCH, x: 0, y: 0 }],
-    [3.6, { ...RELAX, ...PINCH, x: -8, y: 3 }],
-    [3.9, { ...RELAX, x: -8, y: 3 }],
-    [4.8, { ...OPEN, x: -2, y: -1 }],
-    [5.6, { ...OPEN, x: 9, y: -1 }],
-    [5.85, { ...OPEN, x: -9, y: -1 }],
-    [7.0, { ...OPEN, x: -4, y: -2 }],
-    [7.8, { ...RELAX, x: 2, y: -2 }],
-    [8.4, { ...FIST, x: 2, y: -2 }],
-    [9.2, { ...FIST, x: 2, y: -2 }],
-    [9.8, { ...RELAX, x: 6, y: -4 }],
-    [12, { ...RELAX, x: 14, y: -6 }],
-  ])];
-}
 
 /** Calibration sweep (debug only): pinch held with different index curls. */
 timelines.calib = {

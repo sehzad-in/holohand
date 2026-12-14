@@ -1,0 +1,26 @@
+{
+  "name": "demo",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "predev": "node ../../tools/fetch-assets.mjs && node ../../tools/copy-lib.mjs",
+    "dev": "vite",
+    "prebuild": "node ../../tools/fetch-assets.mjs && node ../../tools/copy-lib.mjs",
+    "build": "vite build",
+    "preview": "vite preview --port 4173",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@fontsource/chakra-petch": "^5.2.0",
+    "@fontsource/ibm-plex-sans": "^5.2.0",
+    "holohand": "workspace:*",
+    "three": "0.187.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.8",
+    "@types/three": "^0.187.0",
+    "typescript": "^5.9.3",
+    "vite": "^8.4.2"
+  }
+}

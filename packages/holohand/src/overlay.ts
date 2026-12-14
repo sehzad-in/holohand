@@ -36,7 +36,7 @@ canvas.t{position:fixed;inset:0;width:100%;height:100%}
 .st{position:absolute;left:8px;bottom:7px;font-size:10px;letter-spacing:.08em;text-transform:uppercase;padding:2px 7px;border-radius:99px;background:rgba(5,11,20,.7);color:var(--hh)}
 .tg{position:absolute;right:6px;top:6px;width:22px;height:22px;border-radius:50%;border:0;background:rgba(5,11,20,.7);color:#fff;cursor:pointer;font:inherit;line-height:1}
 .ts,.co{position:fixed;left:50%;transform:translate(-50%,0);padding:10px 16px;border-radius:99px;background:rgba(6,14,26,.82);border:1px solid rgba(94,242,255,.3);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);box-shadow:0 0 30px rgba(94,242,255,.15);white-space:nowrap;transition:opacity .35s,transform .35s;opacity:0}
-.ts{top:18px}.co{bottom:24px;font-size:15px}
+.ts{top:var(--hh-toast-top,18px)}.co{bottom:var(--hh-coach-bottom,24px);font-size:15px}
 .ts.on,.co.on{opacity:1}
 .ex{position:fixed;inset:0;display:grid;place-items:center;background:rgba(2,6,12,.55);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);pointer-events:auto;animation:fd .3s}
 .cd{width:min(420px,92vw);padding:28px;border-radius:22px;background:linear-gradient(160deg,rgba(14,30,48,.95),rgba(6,12,22,.95));border:1px solid rgba(94,242,255,.35);box-shadow:0 0 60px rgba(94,242,255,.2)}

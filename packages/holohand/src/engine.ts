@@ -271,7 +271,7 @@ export class GestureEngine {
       this.hist.push(pc);
       while (this.hist.length && t - this.hist[0].t > this.o.swipeWindow) this.hist.shift();
       // Swipes start from an open palm, so fast cursor moves with a relaxed or pointing hand never swipe.
-      if (t >= this.cooldownUntil && this.hist.length > 2 && this.hist[0].open) {
+      if (t >= this.cooldownUntil && this.hist.length >= 2 && this.hist[0].open) {
         const need = Math.max(0.16, this.o.swipeDistance * f.palm);
         for (const o0 of this.hist) {
           const dx = (pc.x - o0.x) * aspect, dy = pc.y - o0.y;

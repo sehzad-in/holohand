@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Carousel sample</title>
+<style>
+  html,body{margin:0;height:100%;background:#111318;color:#f2f2f2;font:16px system-ui,sans-serif;overflow:hidden}
+  .wrap{height:100%;display:grid;grid-template-rows:1fr auto;gap:16px;padding:24px;box-sizing:border-box}
+  .track{position:relative;overflow:hidden;border-radius:18px}
+  .slides{display:flex;height:100%;transition:transform .5s cubic-bezier(.2,.8,.2,1)}
+  .slide{flex:0 0 100%;display:grid;place-items:end start;padding:32px;box-sizing:border-box;font:700 40px/1.1 system-ui,sans-serif;transform-origin:center;transition:transform .2s}
+  nav{display:flex;justify-content:center;gap:10px} nav button{width:44px;height:44px;border-radius:50%;border:1px solid #555;background:#1d2027;color:#fff;font-size:20px;cursor:pointer}
+  .dots{display:flex;gap:8px;align-items:center} .dots i{width:9px;height:9px;border-radius:50%;background:#555} .dots i.on{background:#fff}
+</style></head>
+<body><div class="wrap">
+  <div class="track"><div class="slides" id="slides">
+    <div class="slide" style="background:linear-gradient(135deg,#0f3d5c,#4fd1c5)">Tide pools</div>
+    <div class="slide" style="background:linear-gradient(135deg,#4a1d5c,#f687b3)">Night market</div>
+    <div class="slide" style="background:linear-gradient(135deg,#5c3d0f,#f6ad55)">Desert road</div>
+    <div class="slide" style="background:linear-gradient(135deg,#1d3d1d,#9ae6b4)">Fern valley</div>
+    <div class="slide" style="background:linear-gradient(135deg,#1a1d4a,#90cdf4)">Blue hour</div>
+  </div></div>
+  <nav><button id="prev" aria-label="Previous">‹</button><div class="dots" id="dots"></div><button id="next" aria-label="Next">›</button></nav>
+</div>
+<script>
+  // A plain carousel: arrow keys, buttons, and ctrl+wheel zoom. No HoloHand code here.
+  let i = 0, zoom = 1; const n = 5, slides = document.getElementById('slides'), dots = document.getElementById('dots');
+  for (let k = 0; k < n; k++) dots.appendChild(document.createElement('i'));
+  const go = (k) => { i = (k + n) % n; slides.style.transform = `translateX(${-i * 100}%)`; [...dots.children].forEach((d, j) => d.classList.toggle('on', j === i)); };
+  document.getElementById('prev').onclick = () => go(i - 1);
+  document.getElementById('next').onclick = () => go(i + 1);
+  addEventListener('keydown', (e) => { if (e.key === 'ArrowRight') go(i + 1); if (e.key === 'ArrowLeft') go(i - 1); });
+  addEventListener('wheel', (e) => { if (!e.ctrlKey) return; e.preventDefault(); zoom = Math.min(2.5, Math.max(1, zoom * Math.exp(-e.deltaY / 300))); slides.children[i].style.transform = `scale(${zoom})`; }, { passive: false });
+  go(0);
+</script></body></html>

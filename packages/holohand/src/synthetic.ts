@@ -126,10 +126,17 @@ export class Synthesizer {
   }
 
   key(key: string): void {
-    const t = document.activeElement && document.activeElement !== document.body ? document.activeElement : document.body;
+    // Follow focus into same-origin iframes so carousels inside embedded pages react too.
+    let doc: Document = document;
+    let t: Element = doc.activeElement || doc.body;
+    for (let i = 0; i < 5 && t.tagName === 'IFRAME'; i++) {
+      try { doc = (t as HTMLIFrameElement).contentDocument || doc; } catch { break; }
+      t = doc.activeElement || doc.body;
+    }
     const init = { key, code: key, bubbles: true, cancelable: true, composed: true };
-    t.dispatchEvent(new KeyboardEvent('keydown', init));
-    t.dispatchEvent(new KeyboardEvent('keyup', init));
+    const K = (doc.defaultView || window).KeyboardEvent;
+    t.dispatchEvent(new K('keydown', init));
+    t.dispatchEvent(new K('keyup', init));
   }
 }
 
