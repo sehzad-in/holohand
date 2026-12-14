@@ -259,6 +259,8 @@ else navigator.permissions?.query({ name: 'camera' as PermissionName }).then((p)
 
 // Record clip.
 const recBtn = $<HTMLButtonElement>('#record'), recHud = $('#rec-hud');
+// Phones have no screen capture, so Record would only grab the backdrop: hide it there.
+if (!navigator.mediaDevices?.getDisplayMedia && params.get('record') !== 'canvas') recBtn.hidden = true;
 let rec: Recording | null = null, recTimer = 0;
 recBtn.addEventListener('click', async () => {
   if (!rec) {

@@ -194,7 +194,9 @@ body.intro-on #world, body.intro-on .legend, body.intro-on .scenes { opacity: 0;
 @media (max-width: 900px) {
   .bar { grid-template-columns: auto 1fr; padding: 14px 16px; }
   .scenes { display: none; }
-  .actions > .ghost, .flick-cue { display: none; }
+  .actions > a.ghost, .flick-cue { display: none; }
+  .rec .lbl { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .actions { gap: 8px; }
   .settings { position: static; }
   .settings-panel { position: fixed; top: 68px; left: 16px; right: 16px; width: auto; max-height: calc(100vh - 90px); overflow: auto; }
   .tuning { left: 16px; right: 16px; width: auto; bottom: 84px; }
@@ -214,3 +216,5 @@ body.intro-on #world, body.intro-on .legend, body.intro-on .scenes { opacity: 0;
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
 #hands-on[hidden] { display: none; }
+#record[hidden] { display: none; }
+.actions button { white-space: nowrap; }
