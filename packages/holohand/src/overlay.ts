@@ -35,14 +35,14 @@ canvas.t{position:fixed;inset:0;width:100%;height:100%}
 .pv.hide{display:none}
 .st i{font-style:normal}.st{position:absolute;left:8px;bottom:7px;font-size:10px;letter-spacing:.08em;text-transform:uppercase;padding:2px 7px;border-radius:99px;background:rgba(10,8,18,.7);color:var(--hh)}
 .tg{position:absolute;right:6px;top:6px;width:22px;height:22px;border-radius:50%;border:0;background:rgba(10,8,18,.7);color:#fff;cursor:pointer;font:inherit;line-height:1}
-.ts,.co{position:fixed;left:50%;transform:translate(-50%,0);padding:10px 16px;border-radius:99px;background:rgba(12,10,20,.82);border:1px solid rgba(143,245,225,.3);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);box-shadow:0 0 30px rgba(143,245,225,.15);white-space:nowrap;transition:opacity .35s,transform .35s;opacity:0}
+.ts,.co{position:fixed;left:50%;transform:translate(-50%,0);padding:10px 16px;border-radius:99px;background:rgba(12,10,20,.82);border:1px solid rgba(143,245,225,.3);backdrop-filter:blur(10px);box-shadow:0 0 30px rgba(143,245,225,.15);width:max-content;max-width:calc(100vw - 24px);text-align:center;transition:opacity .35s,transform .35s;opacity:0}
 .ts{top:var(--hh-toast-top,18px)}.co{bottom:var(--hh-coach-bottom,24px);font-size:15px}
 .ts.on,.co.on{opacity:1}
-.ex{position:fixed;inset:0;display:grid;place-items:center;background:rgba(2,6,12,.55);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);pointer-events:auto;animation:fd .3s}
+.ex{position:fixed;inset:0;display:grid;place-items:center;background:rgba(2,6,12,.55);backdrop-filter:blur(6px);pointer-events:auto;animation:fd .3s}
 .cd{width:min(420px,92vw);padding:28px;border-radius:22px;background:linear-gradient(160deg,rgba(24,21,36,.95),rgba(10,8,16,.95));border:1px solid rgba(143,245,225,.35);box-shadow:0 0 60px rgba(143,245,225,.2)}
 .cd h2{margin:8px 0 6px;font-size:21px;color:#fff}.cd p{margin:0 0 12px;color:#bdb7cf}
 .cd ul{margin:0 0 20px;padding:0;list-style:none;display:grid;gap:8px}.cd li{color:#d8eef6}
-.cd button{font:600 14px/1 inherit;padding:12px 16px;border-radius:12px;cursor:pointer;border:1px solid rgba(143,245,225,.45)}
+.cd button{font:600 14px/1 system-ui,sans-serif;padding:12px 16px;border-radius:12px;cursor:pointer;border:1px solid rgba(143,245,225,.45)}
 .ok{background:var(--hh);color:#07060c;border-color:var(--hh)!important;margin-right:8px;box-shadow:0 0 20px rgba(143,245,225,.45)}
 .no{background:transparent;color:#cfefff}
 .cd button:focus-visible{outline:2px solid #fff;outline-offset:2px}
@@ -101,7 +101,7 @@ export class Overlay {
     this.pv = h('div', 'pv ' + (({ 'bottom-left': 'bl', 'top-right': 'tr', 'top-left': 'tl' } as Record<string, string>)[String(o.preview)] || 'br'), this.root);
     if (!o.preview) this.pv.classList.add('hide');
     this.pv.setAttribute('role', 'img');
-    this.pv.setAttribute('aria-label', 'Camera preview with hand skeleton. Processed on this device only.');
+    this.pv.setAttribute('aria-label', 'Camera preview, processed on this device only.');
     this.video = h('video', '', this.pv) as HTMLVideoElement;
     this.video.setAttribute('playsinline', '');
     this.video.muted = true;

@@ -1,19 +1,21 @@
 import { OneEuro } from './one-euro';
-import { classify, clamp, features } from './features';
-import type { EngineOptions, EngineState, GestureEvent, HandInput, Pose } from './types';
+import { bestFinger, classify, clamp, features, type HandFeatures } from './features';
+import type { EngineOptions, EngineState, Finger, GestureEvent, HandInput, Pose } from './types';
 
 export const defaultEngineOptions: EngineOptions = {
   mirror: true,
-  pinchEnter: 0.35,
-  pinchExit: 0.52,
+  pinchAt: 0.85,
+  pinchRelease: 0.65,
+  sensitivity: 0.5,
+  fingers: { index: true, middle: true, pinky: true },
   debounceFrames: 2,
-  dragThreshold: 0.025,
-  swipeDistance: 1.3,
-  swipeWindow: 400,
-  swipeCooldown: 700,
+  dragThreshold: 0.04,
+  swipeDistance: 1.0,
+  swipeWindow: 450,
+  swipeCooldown: 600,
   scrollGain: 2.2,
   smoothing: { minCutoff: 1.4, beta: 6 },
-  zone: { adaptive: true, scale: 3.4, recenter: 0.12 },
+  zone: { adaptive: true, scale: 2.8, recenter: 0.15 },
   aspect: 4 / 3,
   palmScroll: true,
   swipe: true,
@@ -21,18 +23,25 @@ export const defaultEngineOptions: EngineOptions = {
 };
 
 const LOST_GRACE_MS = 260;
-const TAP_MAX_MS = 1200;
+const TAP_MAX_MS = 1500;
 const LOCK_MS = 170;
 const LOCK_BREAK = 0.05;
+const AFTER_FIST_MS = 450; // opening a fist sweeps fingers past the thumb: no pinch starts in that window
 const PRESS_LOOKBACK_MS = 140;
-const DRAG_MIN_MS = 180;
-const SWIPE_MIN_SPEED = 4.5; // palm lengths per second
-const RETURN_MS = 1300;
+const DRAG_MIN_MS = 250;
+const SWIPE_MIN_SPEED = 3.2; // palm lengths per second
+const FINGERS: Finger[] = ['index', 'middle', 'index', 'pinky']; // ring is too entangled with its neighbours to own a gesture
+const OVERSCAN = 0.1; // reach the screen edges before the hand reaches the zone edges
+const ZOOM_TRAVEL = 0.5; // zone heights of vertical travel to double (or halve) the zoom
+const RETURN_MS = 1800; // the hand coming back after a flick is not a flick the other way
 const OPPOSITE: Record<string, string> = { left: 'right', right: 'left', up: 'down', down: 'up' };
 const SCROLL_MAX_SPEED = 1.6; // frame-heights per second; faster motion is treated as a swipe, not a scroll
 const DEFAULT_CX = 0.5, DEFAULT_CY = 0.42;
 
 interface Sample { t: number; x: number; y: number; open?: boolean }
+
+/** A flat-ish hand: at least three straight fingers and the thumb away from the index. Where swipes start. */
+const flat = (f: HandFeatures) => f.ext.filter((e) => e > 1.15).length >= 3 && f.pinchRatio > 0.6;
 
 /**
  * Pure, deterministic gesture state machine. Feed it MediaPipe landmarks plus a timestamp,
@@ -40,7 +49,7 @@ interface Sample { t: number; x: number; y: number; open?: boolean }
  */
 export class GestureEngine {
   o: EngineOptions;
-  state: EngineState = { hands: 0, x: 0.5, y: 0.5, pose: 'none', pinch: 0, pinching: false, dragging: false, scrolling: false, twoHand: false };
+  state: EngineState = { hands: 0, x: 0.5, y: 0.5, pose: 'none', pinch: 0, fingers: [0, 0, 0, 0], finger: null, threshold: 0.85, pinching: false, zooming: false, dragging: false, scrolling: false, twoHand: false };
   screenAspect = 16 / 9;
 
   private fx = new OneEuro();
@@ -69,16 +78,28 @@ export class GestureEngine {
   private twoN = 0;
   private primaryLabel: string | undefined;
   private lastT = 0;
+  private fi = 0; // finger index (0 index, 1 middle, 3 pinky) of the current pinch
+  private zoom: { y: number; prev: number } | null = null;
+  private flickArmed = 0;
+  private prevClose = 0;
+  private fistT = -1e9;
+  private gone: (Sample & { palm: number }) | null = null; // where a flat hand was when tracking lost it
 
   constructor(opts: Partial<EngineOptions> = {}) {
-    this.o = { ...defaultEngineOptions, ...opts, smoothing: { ...defaultEngineOptions.smoothing, ...opts.smoothing }, zone: { ...defaultEngineOptions.zone, ...opts.zone } };
+    this.o = { ...defaultEngineOptions, ...opts, smoothing: { ...defaultEngineOptions.smoothing, ...opts.smoothing }, zone: { ...defaultEngineOptions.zone, ...opts.zone }, fingers: { ...defaultEngineOptions.fingers, ...opts.fingers } };
     this.applySmoothing();
   }
 
   setOptions(opts: Partial<EngineOptions>): void {
-    this.o = { ...this.o, ...opts, smoothing: { ...this.o.smoothing, ...opts.smoothing }, zone: { ...this.o.zone, ...opts.zone } };
+    this.o = { ...this.o, ...opts, smoothing: { ...this.o.smoothing, ...opts.smoothing }, zone: { ...this.o.zone, ...opts.zone }, fingers: { ...this.o.fingers, ...opts.fingers } };
     this.applySmoothing();
   }
+
+  /** Sensitivity, centred on 0: -0.5 deliberate .. +0.5 hair-trigger. */
+  private get k() { return clamp(this.o.sensitivity, 0, 1) - 0.5; }
+  /** Effective closure needed to start (and to keep) a pinch. */
+  private get enter() { return clamp(this.o.pinchAt - this.k * 0.3, 0.5, 1.1); }
+  private get exit() { return Math.min(this.enter - 0.08, clamp(this.o.pinchRelease - this.k * 0.3, 0.3, 1)); }
 
   private applySmoothing() {
     for (const f of [this.fx, this.fy]) { f.minCutoff = this.o.smoothing.minCutoff; f.beta = this.o.smoothing.beta; }
@@ -95,9 +116,10 @@ export class GestureEngine {
     this.pin = null;
     this.cand = 'none';
     this.candN = 0;
+    this.zoom = null;
     this.fx.reset();
     this.fy.reset();
-    Object.assign(this.state, { hands: 0, pose: 'none', pinch: 0, pinching: false, dragging: false, scrolling: false, twoHand: false });
+    Object.assign(this.state, { hands: 0, pose: 'none', pinch: 0, fingers: [0, 0, 0, 0], finger: null, pinching: false, zooming: false, dragging: false, scrolling: false, twoHand: false });
   }
 
   /** Process one frame of detections. `t` is a monotonic timestamp in ms. */
@@ -107,7 +129,12 @@ export class GestureEngine {
     const dt = Math.max(1, t - (this.lastT || t - 33));
     this.lastT = t;
     if (!hands.length) {
+      // Fast flicks blur the hand and the tracker drops it mid-motion: judge the flick on what we saw.
+      if (this.present && this.flickArmed && t - this.lastSeen < 200) this.trySwipe(out, this.hist[this.hist.length - 1], this.flickArmed, 0.6);
+      this.flickArmed = 0;
       if (this.present && t - this.lastSeen > LOST_GRACE_MS) {
+        const lastPc = this.hist[this.hist.length - 1];
+        this.gone = lastPc && lastPc.open ? { ...lastPc, palm: this.palmEma } : null;
         this.endInteractions(out, false);
         if (this.two) this.endTwo(out);
         out.push({ type: 'handlost', x: s.x, y: s.y });
@@ -132,7 +159,7 @@ export class GestureEngine {
     // --- Adaptive active zone: size follows hand scale (distance to camera), recentres on acquisition.
     this.palmEma = this.palmEma ? this.palmEma + (f.palm - this.palmEma) * (1 - Math.exp(-dt / 1500)) : f.palm;
     const z = this.zone;
-    if (this.o.zone.adaptive) z.h = clamp(this.palmEma * this.o.zone.scale, 0.26, 0.85);
+    if (this.o.zone.adaptive) z.h = clamp(this.palmEma * this.o.zone.scale * (1 - this.k * 0.6), 0.22, 0.85);
     const zw = () => clamp((z.h * this.screenAspect) / aspect, 0.2, 0.95);
     const ax = mx(f.ax), ay = f.ay;
     let found = false;
@@ -151,12 +178,13 @@ export class GestureEngine {
       // Clutch: pushing past an edge drags the zone along, so the user never has to over-reach.
       const w = zw();
       const ex = Math.abs(ax - z.cx) - w / 2, ey = Math.abs(ay - z.cy) - z.h / 2;
-      if (ex > 0) z.cx = clamp(z.cx + Math.sign(ax - z.cx) * ex, 0.3, 0.7);
-      if (ey > 0) z.cy = clamp(z.cy + Math.sign(ay - z.cy) * ey, 0.3, 0.7);
+      if (ex > 0) z.cx = clamp(z.cx + Math.sign(ax - z.cx) * ex, 0.15, 0.85);
+      if (ey > 0) z.cy = clamp(z.cy + Math.sign(ay - z.cy) * ey, 0.15, 0.85);
     }
     const w = zw();
-    const rawX = clamp((ax - (z.cx - w / 2)) / w, 0, 1);
-    const rawY = clamp((ay - (z.cy - z.h / 2)) / z.h, 0, 1);
+    const over = (v: number) => clamp((v - 0.5) * (1 + 2 * OVERSCAN) + 0.5, 0, 1);
+    const rawX = over((ax - (z.cx - w / 2)) / w);
+    const rawY = over((ay - (z.cy - z.h / 2)) / z.h);
     let x = this.fx.filter(rawX, t), y = this.fy.filter(rawY, t);
     if (found) {
       s.x = x;
@@ -167,8 +195,8 @@ export class GestureEngine {
     // --- Two-hand scale / rotate (both hands pinching).
     if (this.o.twoHand && hands.length >= 2) {
       const a = feats[0], b = feats[1];
-      const thr = this.two ? this.o.pinchExit : this.o.pinchEnter;
-      const both = a.pinchRatio < thr && b.pinchRatio < thr;
+      const thr = this.two ? this.exit : this.enter;
+      const both = a.close[0] >= thr && b.close[0] >= thr;
       this.twoN = both === !!this.two ? 0 : this.twoN + 1;
       if (this.twoN >= this.o.debounceFrames) {
         this.twoN = 0;
@@ -190,13 +218,23 @@ export class GestureEngine {
     } else if (this.two) this.endTwo(out);
 
     // --- Pose with hysteresis (pinch thresholds) + debounce.
-    const raw = classify(f, this.pinchDown ? this.o.pinchExit : this.o.pinchEnter);
+    const fo = this.o.fingers;
+    const fin = this.pinchDown ? this.fi : bestFinger(f, [fo.index, fo.middle, false, fo.pinky]);
+    const thr = this.pinchDown ? this.exit : this.enter;
+    const raw = classify(f, thr, fin);
     if (raw === this.cand) this.candN++;
     else { this.cand = raw; this.candN = 1; }
     const prev = s.pose;
     let pose = prev;
-    if (this.candN >= this.o.debounceFrames || prev === 'none') pose = this.cand;
-    s.pinch = clamp((1.1 - f.pinchRatio) / (1.1 - this.o.pinchEnter), 0, 1);
+    // A clearly closed pinch doesn't wait for the debounce: at low frame rates every frame is 70 ms of lag.
+    // Only when the fingers were already on their way (a one-frame tracking glitch still has to wait).
+    const firm = fin >= 0 && (raw === 'pinch' ? f.close[fin] >= thr + 0.12 && this.prevClose >= thr - 0.25 : this.pinchDown && raw !== 'fist' && f.close[fin] < thr - 0.15);
+    this.prevClose = fin >= 0 ? f.close[fin] : 0;
+    if (this.candN >= this.o.debounceFrames || prev === 'none' || firm) pose = this.cand;
+    s.fingers = f.close.map((c) => Math.min(1, c));
+    s.pinch = fin >= 0 ? Math.min(1, f.close[fin]) : 0;
+    s.threshold = this.enter;
+    if (!this.pinchDown && fin >= 0) this.fi = fin;
 
     // --- Palm scroll mode pins the cursor; the zone follows the hand so leaving the mode causes no jump.
     const scrollMode = this.o.palmScroll && pose === 'open' && !this.two && !this.pinchDown;
@@ -220,6 +258,7 @@ export class GestureEngine {
       else { x = this.lx; y = this.ly; }
     }
 
+    if (raw === 'fist' || pose === 'fist') this.fistT = t;
     if (pose !== prev) {
       out.push({ type: 'pose', x, y, pose, prev });
       if (prev === 'fist') out.push({ type: 'fistend', x, y });
@@ -232,7 +271,7 @@ export class GestureEngine {
     // --- Pinch → click / drag.
     if (pose !== 'pinch') this.needRelease = false;
     if (!this.two) {
-      if (pose === 'pinch' && !this.pinchDown && !this.needRelease) {
+      if (pose === 'pinch' && !this.pinchDown && !this.needRelease && t - this.fistT > AFTER_FIST_MS) {
         this.pinchDown = true;
         this.startT = t;
         // Retroactive press point: where the cursor was just before the fingers started closing.
@@ -240,15 +279,32 @@ export class GestureEngine {
         this.sx = this.lx = x = back.x;
         this.sy = this.ly = y = back.y;
         this.lockUntil = t + LOCK_MS;
-        out.push({ type: 'pinchstart', x, y });
+        const finger = FINGERS[this.fi];
+        s.finger = finger;
+        out.push({ type: 'pinchstart', x, y, finger });
+        if (finger === 'pinky') {
+          this.zoom = { y: f.cy, prev: 0 };
+          s.zooming = true;
+          out.push({ type: 'zoomstart', x, y, scale: 1, delta: 0 });
+        }
+      } else if (this.pinchDown && this.zoom && pose === 'pinch') {
+        // Pinky zoom: the cursor stays put, raising the hand zooms in, lowering it zooms out.
+        x = this.sx; y = this.sy;
+        const l = (this.zoom.y - f.cy) / (z.h * ZOOM_TRAVEL) * Math.LN2;
+        const delta = l - this.zoom.prev;
+        if (Math.abs(delta) > 0.002) {
+          this.zoom.prev = l;
+          out.push({ type: 'zoom', x, y, scale: Math.exp(l), delta });
+        }
       } else if (this.pinchDown && pose !== 'pinch') {
         // Closing into a fist passes through a pinch-like shape: never let that become a click.
         this.endInteractions(out, pose !== 'fist');
         this.lx = x = s.x; this.ly = y = s.y;
         this.lockUntil = t + LOCK_MS * 0.7;
-      } else if (this.pinchDown) {
+      } else if (this.pinchDown && this.fi === 0) {
         const moved = Math.hypot(x - this.sx, y - this.sy);
-        if (!s.dragging && moved > this.o.dragThreshold && (t - this.startT > DRAG_MIN_MS || moved > 2.5 * this.o.dragThreshold)) {
+        const dragT = this.o.dragThreshold / (1 - this.k * 0.6); // same hand travel whatever the zone size
+        if (!s.dragging && moved > dragT && (t - this.startT > DRAG_MIN_MS || moved > 2.5 * dragT)) {
           s.dragging = true;
           this.lockUntil = 0;
           out.push({ type: 'dragstart', x: this.sx, y: this.sy, dx: 0, dy: 0 });
@@ -260,6 +316,14 @@ export class GestureEngine {
 
     // --- Palm scroll + swipe, driven by the palm centre.
     const pc: Sample = { t, x: mx(f.cx), y: f.cy, open: pose === 'open' };
+    // A flick so fast the tracker lost the hand: it vanished on one side and reappeared on the other.
+    const g = this.gone;
+    this.gone = null;
+    if (found && g && this.o.swipe && t - g.t < 700 && flat(f) && t >= this.cooldownUntil) {
+      this.hist = [g, { ...pc, t: Math.min(t, g.t + 300) }];
+      this.trySwipe(out, this.hist[1], g.palm, 1, x, y);
+      this.hist = [];
+    }
     const prevPalm = this.prevPalm;
     this.prevPalm = pc;
     const fast = prevPalm ? Math.hypot((pc.x - prevPalm.x) * aspect, pc.y - prevPalm.y) / (dt / 1000) > SCROLL_MAX_SPEED : false;
@@ -268,30 +332,13 @@ export class GestureEngine {
       if (dx || dy) out.push({ type: 'scroll', x, y, dx: -dx * this.o.scrollGain, dy: -dy * this.o.scrollGain });
     }
     if (this.o.swipe && !this.pinchDown && !this.two && raw !== 'fist' && raw !== 'pinch') {
+      pc.open = flat(f);
       this.hist.push(pc);
       while (this.hist.length && t - this.hist[0].t > this.o.swipeWindow) this.hist.shift();
-      // Swipes start from an open palm, so fast cursor moves with a relaxed or pointing hand never swipe.
-      if (t >= this.cooldownUntil && this.hist.length >= 2 && this.hist[0].open) {
-        const need = Math.max(0.16, this.o.swipeDistance * f.palm);
-        for (const o0 of this.hist) {
-          const dx = (pc.x - o0.x) * aspect, dy = pc.y - o0.y;
-          const adx = Math.abs(dx), ady = Math.abs(dy), d = Math.max(adx, ady);
-          const speed = d / Math.max(0.03, (t - o0.t) / 1000);
-          if (d > need && speed > SWIPE_MIN_SPEED * f.palm && d > 1.7 * Math.min(adx, ady)) {
-            const direction = adx > ady ? (dx > 0 ? 'right' : 'left') : dy > 0 ? 'down' : 'up';
-            // Ignore the hand's return stroke right after a swipe.
-            const ret = this.lastSwipe && t - this.lastSwipe.t < RETURN_MS && OPPOSITE[direction] === this.lastSwipe.dir;
-            if (!ret) {
-              out.push({ type: 'swipe', x, y, direction, velocity: speed });
-              this.lastSwipe = { t, dir: direction };
-            }
-            this.cooldownUntil = t + this.o.swipeCooldown;
-            this.hist = [];
-            break;
-          }
-        }
-      }
-    } else this.hist = [];
+      this.flickArmed = this.palmEma;
+      // Swipes start from a flat hand, so fast cursor moves with a pointing or curled hand never swipe.
+      this.trySwipe(out, pc, f.palm, 1, x, y);
+    } else { this.hist = []; this.flickArmed = 0; }
 
     s.x = x;
     s.y = y;
@@ -299,6 +346,34 @@ export class GestureEngine {
     while (this.trail.length && t - this.trail[0].t > 400) this.trail.shift();
     out.push({ type: 'move', x, y, pose, pinch: s.pinch });
     return out;
+  }
+
+  /** Look back through the palm history for a fast, mostly straight stroke. `scale` < 1 relaxes the distance. */
+  private trySwipe(out: GestureEvent[], pc: Sample | undefined, palm: number, scale = 1, x = this.state.x, y = this.state.y) {
+    const t = pc?.t ?? 0;
+    if (!pc || t < this.cooldownUntil || this.hist.length < 2) return;
+    const aspect = this.o.aspect;
+    const ease = 1 - this.k * 0.8; // sensitivity: shorter, slower flicks count
+    const need = Math.max(0.08, this.o.swipeDistance * palm * ease) * scale;
+    for (const o0 of this.hist) {
+      if (!o0.open) continue;
+      const dx = (pc.x - o0.x) * aspect, dy = pc.y - o0.y;
+      const adx = Math.abs(dx), ady = Math.abs(dy), d = Math.max(adx, ady);
+      const speed = d / Math.max(0.03, (t - o0.t) / 1000);
+      if (d > need && speed > SWIPE_MIN_SPEED * palm * ease && d > 1.6 * Math.min(adx, ady)) {
+        const direction = adx > ady ? (dx > 0 ? 'right' : 'left') : dy > 0 ? 'down' : 'up';
+        // Ignore the hand's return stroke right after a swipe.
+        const ret = this.lastSwipe && t - this.lastSwipe.t < RETURN_MS && OPPOSITE[direction] === this.lastSwipe.dir;
+        if (!ret) {
+          out.push({ type: 'swipe', x, y, direction, velocity: speed });
+          this.lastSwipe = { t, dir: direction };
+        }
+        this.cooldownUntil = t + this.o.swipeCooldown;
+        this.hist = [];
+        this.flickArmed = 0;
+        return;
+      }
+    }
   }
 
   private twoGeom(hands: HandInput[]) {
@@ -333,8 +408,16 @@ export class GestureEngine {
     if (!this.pinchDown) return;
     this.pinchDown = false;
     s.pinching = false;
-    out.push({ type: 'pinchend', x: s.x, y: s.y });
-    if (s.dragging) {
+    const finger = FINGERS[this.fi];
+    s.finger = null;
+    out.push({ type: 'pinchend', x: s.x, y: s.y, finger });
+    if (this.zoom) {
+      out.push({ type: 'zoomend', x: this.sx, y: this.sy, scale: Math.exp(this.zoom.prev), delta: 0 });
+      this.zoom = null;
+      s.zooming = false;
+    } else if (finger === 'middle') {
+      if (allowTap && this.lastT - this.startT < TAP_MAX_MS) out.push({ type: 'rightclick', x: this.sx, y: this.sy });
+    } else if (s.dragging) {
       s.dragging = false;
       out.push({ type: 'dragend', x: s.x, y: s.y, dx: 0, dy: 0 });
     } else if (allowTap && this.lastT - this.startT < TAP_MAX_MS) {

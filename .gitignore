@@ -10,5 +10,11 @@ apps/demo/public/mediapipe/
 apps/demo/public/holohand.js
 apps/demo/public/holohand.js.map
 
-# Private launch kit, kept out of the public repo
 marketing/
+apps/desktop/out/
+apps/desktop/release/
+apps/desktop/build/renderer-public/
+apps/desktop/test-results/
+brand/.src/
+__pycache__/
+docs/media/hero.gif

@@ -11,6 +11,7 @@ export interface HandInput {
 }
 
 export type Pose = 'none' | 'relaxed' | 'open' | 'point' | 'pinch' | 'fist';
+export type Finger = 'index' | 'middle' | 'pinky';
 export type SwipeDirection = 'left' | 'right' | 'up' | 'down';
 
 /** Output of the pure gesture engine; screen coordinates are normalized 0..1. */
@@ -18,7 +19,9 @@ export type GestureEvent =
   | { type: 'handfound' | 'handlost'; x: number; y: number }
   | { type: 'move'; x: number; y: number; pose: Pose; pinch: number }
   | { type: 'pose'; x: number; y: number; pose: Pose; prev: Pose }
-  | { type: 'pinchstart' | 'pinchend' | 'pinch'; x: number; y: number }
+  | { type: 'pinchstart' | 'pinchend'; x: number; y: number; finger: Finger }
+  | { type: 'pinch' | 'rightclick'; x: number; y: number }
+  | { type: 'zoomstart' | 'zoom' | 'zoomend'; x: number; y: number; scale: number; delta: number }
   | { type: 'dragstart' | 'drag' | 'dragend'; x: number; y: number; dx: number; dy: number }
   | { type: 'swipe'; x: number; y: number; direction: SwipeDirection; velocity: number }
   | { type: 'scroll'; x: number; y: number; dx: number; dy: number }
@@ -28,14 +31,18 @@ export type GestureEvent =
 export interface EngineOptions {
   /** Mirror the x-axis (selfie view). Default true. */
   mirror: boolean;
-  /** Pinch enter / exit thresholds as a ratio of palm size (hysteresis). */
-  pinchEnter: number;
-  pinchExit: number;
+  /** How closed (0..1) thumb and finger must be for a pinch to fire, and to let go (hysteresis). 1 = tips touching. */
+  pinchAt: number;
+  pinchRelease: number;
+  /** One knob for everything: 0 = deliberate (firmer pinches, more travel), 1 = hair-trigger. Default 0.5. */
+  sensitivity: number;
+  /** Which finger does what when it meets the thumb. */
+  fingers: { index: boolean; middle: boolean; pinky: boolean };
   /** Frames a pose must persist before it is accepted (debounce). */
   debounceFrames: number;
   /** Normalized cursor distance before a pinch becomes a drag. */
   dragThreshold: number;
-  /** Min palm travel for a swipe (in palm lengths), and the max time window (ms). Swipes start from an open palm. */
+  /** Min palm travel for a swipe (in palm lengths), and the max time window (ms). Swipes start from a flat hand. */
   swipeDistance: number;
   swipeWindow: number;
   swipeCooldown: number;
@@ -58,8 +65,16 @@ export interface EngineState {
   x: number;
   y: number;
   pose: Pose;
+  /** Closure 0..1 of the finger nearest to firing. */
   pinch: number;
+  /** Closure 0..1 of thumb with index, middle, ring and pinky. */
+  fingers: number[];
+  /** The finger that is pinching, if any. */
+  finger: Finger | null;
+  /** Current effective pinch threshold (after sensitivity). */
+  threshold: number;
   pinching: boolean;
+  zooming: boolean;
   dragging: boolean;
   scrolling: boolean;
   twoHand: boolean;

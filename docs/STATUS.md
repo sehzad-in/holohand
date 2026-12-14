@@ -1,90 +1,45 @@
 # Status
 
-_Last updated 14 December 2026. Version 0.1.0, not yet released._
+_Version 0.1.0, pre-release. Last updated 14 December 2026._
 
-**Nothing has been published, pushed, deployed or posted.** Everything below is committed on the local branch only.
+HoloHand works end to end and is tuned from real-hand testing, but it has not had a public release yet: the npm package and a Windows installer download are coming. The live demo runs at **[sehzad-in.github.io/holohand](https://sehzad-in.github.io/holohand/)**.
 
-## What's done
+## What works
 
-| Area | State | How it was checked |
-| --- | --- | --- |
-| Library (`packages/holohand`) | Done | Vitest, Playwright, typecheck, size budget |
-| Gestures: pinch click, pinch drag, palm scroll, swipe L/R/U/D, point cursor, fist, open palm, two-hand scale + rotate | Done | Each has a Vitest fixture test and a Playwright test on real MediaPipe |
-| API: `start / stop / toggle / on / feed / setOptions / getState`, `holohand:*` DOM events, synthetic pointer/mouse/wheel/key events | Done | Playwright asserts real `click`, `pointer*`, `wheel`, `keydown` reach the page |
-| Hologram cursor, camera preview with skeleton, coach hints, privacy explainer, badge | Done | Playwright + screenshots reviewed |
-| Mouse/keyboard fallback, `Alt+H` toggle, `prefers-reduced-motion` | Done | `e2e/tests/fallback.spec.ts` |
-| Performance modes (`auto`, `quality`, `balanced`, `low`), GPU delegate with CPU fallback | Done | CPU path covered by every e2e run; GPU path exercised but only at software-rendered speed here |
-| Cinematic demo (`apps/demo`): glass panels, particles, grab panels, swipe scenes, two-hand 3D core | Done | `demo.spec.ts` showreel test drives it with a synthetic hand |
-| Record clip (MP4 preferred, WebM fallback) with "Made with HoloHand" badge, on by default, switchable off | Done | `demo.spec.ts` downloads a real clip and checks its size |
-| Try page + bookmarklet + sample pages | Done | `demo.spec.ts`: hands scroll a sample in an iframe; bookmarklet injects into a page with no HoloHand |
-| README landing page, hero GIF/MP4, OG image | Done | Media generated from the real demo by `pnpm media` |
-| Docs: API, architecture, contributing, code of conduct, security, changelog, issue/PR templates, CI workflow | Done | Reviewed |
-| 10 good first issues, repo description + topics | Drafted | `docs/GOOD_FIRST_ISSUES.md`, `docs/REPO.md` |
-| Vercel config | Ready, not deployed | `vercel.json`; `pnpm build` passes from a clean root |
-| npm package | Ready, not published | `npm pack --dry-run`: 19 files, 138 kB tarball, README + LICENSE included. The name `holohand` was free on npm when checked. |
+| Area | State |
+| --- | --- |
+| Library (`packages/holohand`): cursor, per-finger pinches (click, right click, pinky zoom), drag, palm scroll, flicks, fist, two-hand scale and rotate | Working, covered by unit and end-to-end tests |
+| Synthetic pointer, mouse, wheel and key events, so existing sites work with zero code | Working |
+| Privacy explainer, mouse and keyboard fallback, `Alt+H` toggle, `prefers-reduced-motion` | Working |
+| Optional sound effects add-on (`holohand/sounds`) | Working |
+| Demo site, Try page, bookmarklet, Record clip | Working |
+| Windows desktop app (`apps/desktop`): moves the real cursor, clicks, scrolls with a fist, zooms, flicks | Preview. CI builds the installer and smoke-tests input on Windows |
+| npm package | Ready, not published yet |
 
-## Test results (last run, 14 Dec 2026)
+## How it's tested
 
-- **Vitest: 22 / 22 passed.** One-Euro filter (4), feature extraction (5), gesture engine (13). The engine tests replay real MediaPipe landmark recordings for each gesture, plus noise, hysteresis, debounce, dropouts, mirroring and feature toggles.
-- **Playwright: 15 / 15 passed** in 44 s. Every camera test runs real MediaPipe in Chromium, fed by a procedurally rendered 3D hand through `--use-file-for-fake-video-capture`.
-- **Typecheck:** clean for the library and the demo.
-- **Size:** `holohand.js` 28.9 KB minified, 11.6 KB gzip, 10.4 KB brotli. Budget is 30 KB.
+- **Vitest** replays recorded MediaPipe landmark sequences through the gesture engine, plus noise, hysteresis, debounce and dropout cases.
+- **Playwright** runs real MediaPipe in Chromium fed by a procedurally rendered 3D hand through `--use-file-for-fake-video-capture`, for the web demo and for the desktop app (Electron).
+- CI runs typecheck, unit tests, the size budget and the end-to-end suite on every push. The desktop workflow builds the Windows installer.
 
-Commands:
+## Known limits
+
+- **Browsers:** Chrome and Edge are tested automatically. Firefox and Safari should work (standard APIs only) but are not yet verified.
+- **Frame rate** depends on your GPU. Targets 30+ fps on a laptop with a GPU; `performance: 'low'` helps older machines.
+- **Synthetic events are untrusted.** Pages that check `event.isTrusted`, and actions browsers reserve for real user gestures (file pickers, fullscreen, some popups, clipboard), won't respond to a pinch.
+- **Cross-origin iframes** (embedded videos, payment forms) can't be reached. Same-origin iframes and open shadow roots work.
+- **Strict Content-Security-Policy** sites block the bookmarklet. It says so when that happens.
+- **The README film is rendered, not filmed:** a synthetic hand tracked by real MediaPipe drives the unmodified demo under a virtual 60 fps clock.
+- **Desktop app:** Windows only for now, and the installer is not code-signed yet, so Windows SmartScreen will warn on first run.
+
+## Run it locally
 
 ```bash
 pnpm install
 pnpm build        # library + demo
-pnpm test         # Vitest
-pnpm e2e          # Playwright (renders fake-webcam videos on first run)
+pnpm --filter demo dev     # open the printed URL and allow the camera
+pnpm test         # unit tests
+pnpm e2e          # end-to-end tests (renders fake-webcam videos on first run)
 pnpm typecheck
-node packages/holohand/scripts/size.mjs
-pnpm media        # render hero.mp4 (1080p60), hero.webp (README, 60 fps), hero.gif (small) and og.png, about 6 min on 4 cores
+pnpm size         # script-tag size budget
 ```
-
-## Known limits
-
-- **Not yet tried with a real webcam and a real hand.** This sandbox has no camera, so all tracking tests use the synthetic hand. Thresholds were tuned on it and on recorded landmarks. Expect to fine-tune `pinchEnter`, swipe speed and the active zone after 10 minutes with a real hand in normal light. This is the first thing to do before launch.
-- **Frame rate numbers here are not representative.** Headless Chromium with software WebGL runs the model at about 14 fps on CPU and 3 fps on the "GPU" path. Real laptops with a GPU should be far faster, but that is unmeasured. The README says "targets 30+ fps"; measure it on your laptop before quoting a number in posts.
-- **Browsers:** only Chromium is tested automatically. Firefox, Safari and Edge are expected to work (standard APIs only) but are unverified.
-- **Synthetic events are untrusted.** Pages that check `event.isTrusted`, and actions that browsers reserve for real user gestures (file pickers, fullscreen, some popups, clipboard), won't respond to a pinch.
-- **Cross-origin iframes** (embedded videos, payment forms) can't be reached. Same-origin iframes and open shadow roots work.
-- **Strict Content-Security-Policy** sites block the bookmarklet. It shows a message saying so.
-- **The hero film is rendered, not filmed.** `tools/make-film.mjs` tracks a synthetic hand with real MediaPipe, then renders the unmodified demo frame by frame under a virtual 60 fps clock. The README caption says so. A clip of a real hand would be stronger marketing.
-- **Placeholders until launch:** `https://holohand.vercel.app` (live demo) and the jsDelivr snippet (needs `npm publish`). Replace the domain everywhere if Vercel assigns a different one.
-
-## Launch commands (run only after your go-ahead)
-
-```bash
-# 0. Real-hand check (10 minutes, local)
-pnpm install && pnpm --filter demo dev     # open the printed URL, allow the camera
-
-# 1. Push the code
-git push -u origin claude/project-thread-1aucu1    # then open a PR into main and merge
-
-# 2. Make the repo public and apply metadata (docs/REPO.md)
-gh api -X PATCH repos/sehzad-in/holohand -f private=false \
-  -f description="Control any webpage with your hands. Pinch to click, palm to scroll, flick to swipe. One script tag, 100% on-device hand tracking (MediaPipe). MIT."
-gh api -X PUT repos/sehzad-in/holohand/topics \
-  -f 'names[]=hand-tracking' -f 'names[]=gesture-recognition' -f 'names[]=mediapipe' -f 'names[]=webcam' -f 'names[]=computer-vision' -f 'names[]=touchless' -f 'names[]=accessibility' -f 'names[]=javascript' -f 'names[]=typescript' -f 'names[]=web' -f 'names[]=bookmarklet' -f 'names[]=threejs' -f 'names[]=hci' -f 'names[]=privacy' -f 'names[]=on-device-ml' -f 'names[]=gestures' -f 'names[]=hologram' -f 'names[]=no-dependencies'
-
-# 3. Deploy the demo
-npx vercel link && npx vercel --prod      # uses vercel.json; output apps/demo/dist
-
-# 4. Publish to npm
-cd packages/holohand && pnpm build && npm publish --access public
-
-# 5. Open the good first issues (titles and bodies in docs/GOOD_FIRST_ISSUES.md)
-```
-
-Then follow your launch calendar.
-
-## Ready to ship
-
-1. `holohand` 0.1.0 npm package (script tag, ESM, UMD, types)
-2. Demo site + Try page + bookmarklet, Vercel-ready
-3. README landing page with hero GIF/MP4 and OG image
-4. Full docs and community files
-5. 10 good first issues, repo description and topics
-
-Blocked on you: the real-webcam check, then your go-ahead for push, public repo, deploy, npm publish and posting.

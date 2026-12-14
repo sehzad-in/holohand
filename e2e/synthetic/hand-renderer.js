@@ -76,9 +76,11 @@ export function makeRenderer(canvas) {
     let tp;
     const pinch = pose.pinch ?? 0;
     if (pinch > 0) {
-      const idxTip = chains[0][3];
+      // pinchTo: 0 index (click), 1 middle (right click), 3 pinky (zoom). The thumb crosses the palm to meet it.
+      const to = Math.round(pose.pinchTo ?? 0);
+      const idxTip = chains[to][3];
       const tip = V(-9.5, 3.0, 2.0).lerp(idxTip.clone().add(V(-0.25, -0.2, 0.5)), pinch);
-      const mcp = V(-6.0, -0.8, 1.4).lerp(V(-5.4, 0.6, 2.6), pinch);
+      const mcp = V(-6.0, -0.8, 1.4).lerp(V(-5.4 + to * 1.1, 0.6, 2.6 + to * 0.3), pinch);
       const ip = mcp.clone().lerp(tip, 0.55).add(V(-0.8, -0.3, 0.6));
       tp = [tb, mcp, ip, tip];
     } else {

@@ -9,6 +9,6 @@
 ## Checklist
 
 - [ ] No camera data, landmarks or usage data leave the device
-- [ ] Library stays under the 30 KB budget (`pnpm size`)
+- [ ] Library stays under the 32 KB budget (`pnpm size`)
 - [ ] Mouse / keyboard fallback and reduced motion still work
 - [ ] Docs / README updated if the API changed

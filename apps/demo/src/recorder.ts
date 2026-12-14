@@ -1,6 +1,6 @@
 // "Record clip": captures this tab (or the 3D stage as a fallback), adds the "Made with HoloHand" badge
 // and an end card, and downloads an MP4 where the browser supports it, otherwise WebM. All local.
-export interface RecordOptions { badge: boolean; cam: boolean; maxSeconds?: number; source?: 'tab' | 'canvas' }
+export interface RecordOptions { badge: boolean; cam: boolean; maxSeconds?: number; source?: 'tab' | 'canvas'; /** Gesture sounds to mix into the clip. */ audio?: MediaStream | null }
 export interface Recording { stop(): Promise<Blob>; mime: string; source: 'tab' | 'canvas' }
 
 const TYPES = ['video/mp4;codecs=avc1.42E01E', 'video/mp4', 'video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm'];
@@ -72,7 +72,9 @@ export async function startRecording(stage: HTMLCanvasElement, o: RecordOptions)
         selfBrowserSurface: 'include',
         surfaceSwitching: 'exclude',
       } as DisplayMediaStreamOptions);
-    } catch {
+    } catch (e) {
+      // The person cancelled the share picker: record nothing rather than a hollow clip.
+      if ((e as Error).name === 'NotAllowedError') throw e;
       tab = null;
     }
   }
@@ -90,7 +92,8 @@ export async function startRecording(stage: HTMLCanvasElement, o: RecordOptions)
   const g = out.getContext('2d')!;
   const mime = pickMime();
   const stream = out.captureStream(30);
-  const rec = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 6_000_000 });
+  o.audio?.getAudioTracks().forEach((t) => stream.addTrack(t));
+  const rec = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 6_000_000, audioBitsPerSecond: 160_000 });
   const chunks: Blob[] = [];
   rec.ondataavailable = (e) => e.data.size && chunks.push(e.data);
   let ending = 0, raf = 0;

@@ -76,3 +76,25 @@ test('bookmarklet: injects HoloHand into a page that has none', async () => {
     await browser.close();
   }
 });
+
+test('demo: Settings turns gesture sounds on and off and remembers it', async ({ browser }) => {
+  const page = await (await browser.newContext({ permissions: [] })).newPage();
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.goto('/');
+  await page.click('#mouse');
+  await page.click('#settings');
+  await expect(page.locator('#settings-panel')).toBeVisible();
+  // Off by default, so a first visit in an office makes no noise.
+  await expect(page.locator('#sfx-on')).not.toBeChecked();
+  await page.click('.switch');
+  await expect(page.locator('#sfx-on')).toBeChecked();
+  // Once on, there is an audio track ready for Record clip.
+  expect(await page.evaluate(() => ({ muted: (window as any).__sfx.muted, tracks: (window as any).__sfx.stream().getAudioTracks().length }))).toEqual({ muted: false, tracks: 1 });
+  await page.click('#sfx-test');
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#settings-panel')).toBeHidden();
+  await page.reload();
+  await expect(page.locator('#sfx-on')).toBeChecked();
+  expect(errors).toEqual([]);
+});

@@ -70,3 +70,31 @@ test('two-hand: stretching two pinching hands zooms via ctrl+wheel', async () =>
     await browser.close();
   }
 });
+
+test('right-click: thumb + middle fires contextmenu, never a left click', async () => {
+  const { browser, page } = await camPage('right-click');
+  try {
+    await page.addInitScript(() => {
+      (window as any).__ctx = 0;
+      addEventListener('contextmenu', (e) => { (window as any).__ctx++; e.preventDefault(); }, true);
+    });
+    const errors = await open(page);
+    await expect.poll(() => page.evaluate(() => (window as any).__ctx), { timeout: 30_000 }).toBeGreaterThan(0);
+    expect((await s(page)).clicks).toBe(0);
+    expect(errors).toEqual([]);
+  } finally {
+    await browser.close();
+  }
+});
+
+test('pinky zoom: thumb + pinky and raise the hand zooms in via ctrl+wheel', async () => {
+  const { browser, page } = await camPage('pinky-zoom');
+  try {
+    const errors = await open(page);
+    await expect.poll(async () => (await s(page)).zoom, { timeout: 30_000 }).toBeGreaterThan(1.3);
+    expect((await s(page)).clicks).toBe(0);
+    expect(errors).toEqual([]);
+  } finally {
+    await browser.close();
+  }
+});

@@ -1,0 +1,101 @@
+/**
+ * End to end: real Electron app, Chromium fake webcam playing a synthetic hand video,
+ * real MediaPipe + GestureEngine, OS input captured by the recording backend.
+ */
+import { _electron as electron, expect, test } from '@playwright/test';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+// @ts-expect-error untyped JS helper shared with the web e2e suite
+import { makeVideos, videoPath } from '../../../../e2e/synthetic/make-videos.mjs';
+
+const APP = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
+test.describe.configure({ mode: 'serial' });
+test.beforeAll(async () => { await makeVideos(['pinch-click', 'pinch-curled', 'pinch-drag', 'palm-scroll', 'swipe', 'swipe-lazy', 'right-click', 'pinky-zoom', 'fist-scroll', 'fist']); });
+
+async function run(video: string, ms: number, settings: Record<string, unknown> = {}) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'hh-'));
+  const log = path.join(dir, 'input.jsonl');
+  fs.writeFileSync(path.join(dir, 'settings.json'), JSON.stringify({ onboarded: true, ...settings }));
+  const app = await electron.launch({
+    args: [APP, '--no-sandbox'],
+    env: { ...process.env, HOLOHAND_USER_DATA: dir, HOLOHAND_INPUT_LOG: log, HOLOHAND_FAKE_VIDEO: videoPath(video), HOLOHAND_SOFTWARE_GL: '1', HOLOHAND_DELEGATE: 'CPU' },
+  });
+  const overlay = await app.waitForEvent('window', { predicate: (w) => w.url().includes('overlay'), timeout: 20000 }).catch(() => app.windows().find((w) => w.url().includes('overlay'))!);
+  const want = settings.enabled === false ? 'paused' : 'running';
+  await expect.poll(() => overlay.evaluate(() => (window as unknown as { __hh?: { state: { status: string } } }).__hh?.state.status).catch(() => ''), { timeout: 30000 }).toBe(want);
+  await overlay.waitForTimeout(ms);
+  const state = await overlay.evaluate(() => (window as unknown as { __hh: { state: unknown } }).__hh.state);
+  await app.close();
+  const actions = fs.existsSync(log) ? fs.readFileSync(log, 'utf8').trim().split('\n').filter(Boolean).map((l) => JSON.parse(l)) : [];
+  return { actions, state: state as { fps: number } };
+}
+
+test('pinch → OS left click, and the cursor moves', async () => {
+  const { actions, state } = await run('pinch-click', 9000);
+  console.log('fps', Math.round(state.fps));
+  expect(actions.some((a) => a.t === 'move')).toBe(true);
+  expect(actions.filter((a) => a.t === 'click' && a.b === 'left').length).toBeGreaterThanOrEqual(1);
+  expect(actions.some((a) => a.t === 'down')).toBe(false);
+});
+
+test('real-world pinch (fingers curled, thumb 85% closed) → left click', async () => {
+  const { actions } = await run('pinch-curled', 9000);
+  expect(actions.filter((a) => a.t === 'click' && a.b === 'left').length).toBeGreaterThanOrEqual(1);
+  expect(actions.some((a) => a.t === 'click' && a.b === 'right')).toBe(false);
+});
+
+test('middle finger + thumb → OS right click, never a left click', async () => {
+  const { actions } = await run('right-click', 9000);
+  expect(actions.filter((a) => a.t === 'click' && a.b === 'right').length).toBeGreaterThanOrEqual(1);
+  expect(actions.some((a) => a.t === 'click' && a.b === 'left')).toBe(false);
+});
+
+test('pinky + thumb, hand up then down → Ctrl+wheel zoom in', async () => {
+  const { actions } = await run('pinky-zoom', 11000);
+  const z = actions.filter((a) => a.t === 'zoom');
+  expect(z.some((a) => a.steps > 0)).toBe(true);
+  expect(actions.some((a) => a.t === 'click')).toBe(false);
+});
+
+test('lazy flick → swipe key', async () => {
+  const { actions } = await run('swipe-lazy', 9000);
+  expect(actions.some((a) => a.t === 'keys')).toBe(true);
+});
+
+test('pinch and move → OS drag (button down, move, up)', async () => {
+  const { actions } = await run('pinch-drag', 9000);
+  // The video loops; take the widest down → up segment.
+  let best = 0, downs = 0, x0 = 0, x1 = 0, held = false;
+  for (const a of actions) {
+    if (a.t === 'down') { held = true; downs++; x0 = x1 = -1; }
+    else if (a.t === 'up') { held = false; best = Math.max(best, x1 - x0); }
+    else if (a.t === 'move' && held) { if (x0 < 0) x0 = x1 = a.x; x0 = Math.min(x0, a.x); x1 = Math.max(x1, a.x); }
+  }
+  expect(downs).toBeGreaterThanOrEqual(1);
+  expect(held).toBe(false);
+  expect(best).toBeGreaterThan(300);
+});
+
+test('fist + move → OS wheel both ways, cursor parked while scrolling, no clicks', async () => {
+  const { actions } = await run('fist-scroll', 11000);
+  // Direction mapping is unit-tested; at the sandbox's ~9 fps only assert that fist moves scroll, and never click.
+  const wheels = actions.filter((a) => a.t === 'wheel');
+  expect(wheels.length).toBeGreaterThan(5);
+  expect(actions.filter((a) => a.t === 'click' || a.t === 'down')).toEqual([]);
+});
+
+test('open palm and a plain fist do nothing but move the cursor', async () => {
+  const palm = await run('palm-scroll', 7000);
+  expect(palm.actions.filter((a) => a.t !== 'move')).toEqual([]);
+  const fist = await run('fist', 7000);
+  expect(fist.actions.filter((a) => a.t === 'click' || a.t === 'down' || a.t === 'keys')).toEqual([]);
+});
+
+test('flick → swipe key, and pausing sends nothing', async () => {
+  const { actions } = await run('swipe', 9000);
+  expect(actions.some((a) => a.t === 'keys')).toBe(true);
+  const off = await run('pinch-click', 5000, { enabled: false });
+  expect(off.actions).toEqual([]);
+});

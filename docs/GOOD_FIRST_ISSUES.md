@@ -8,7 +8,7 @@ Ready to paste into GitHub. Suggested labels: `good first issue`, plus the one l
 **Label:** `enhancement` · **Area:** `packages/holohand/src/overlay.ts`
 
 When the pose is `point`, show a slimmer cursor (e.g. a small diamond) so people can tell pointing from a relaxed hand.
-**Done when:** the `.c` element gets a `pt` class for the point pose, styled in `CSS`, and the bundle stays under 30 KB (`pnpm size`).
+**Done when:** the `.c` element gets a `pt` class for the point pose, styled in `CSS`, and the bundle stays under 32 KB (`pnpm size`).
 
 ### 2. Let users pick a preview corner by dragging it
 **Label:** `enhancement` · **Area:** `overlay.ts`

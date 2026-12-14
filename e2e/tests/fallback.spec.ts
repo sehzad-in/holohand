@@ -12,7 +12,7 @@ test('camera explainer: declining keeps mouse + keyboard working', async ({ brow
   await page.locator('holohand-overlay').locator('.no').click();
   await expect(dialog).toHaveCount(0);
   await expect.poll(() => page.evaluate(() => (window as any).HoloHand.getState().status)).toBe('fallback');
-  await expect(page.locator('holohand-overlay').locator('.ts')).toContainText('mouse and keyboard work');
+  await expect(page.locator('holohand-overlay').locator('.ts')).toContainText('the mouse works');
   await page.click('#target');
   await expect(page.locator('#target')).toContainText('CLICKED');
 });

@@ -4,6 +4,29 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+### Changed (from real-hand testing)
+- Demo and Try page use the new mark, favicon and social card.
+- Camera errors say what happened: "in use by another app" is no longer reported as "no camera found".
+- Toasts and hints wrap on small screens instead of running off the edge.
+- Demo: a "Turn on hands" button and `Alt+H` bring hands back after choosing the mouse; sound effects start off; cancelling the screen-share picker no longer records a hollow clip; the 8 MB model is no longer preloaded for visitors who never turn the camera on; status readouts use plain words.
+- Try page: no second consent dialog, the hand button shows the real state, and the copy-paste snippet loads from the live demo until the npm package is published.
+- Pinches are per finger and forgiving: thumb + index clicks and drags, thumb + middle right-clicks (`rightclick`), thumb + pinky zooms (`zoomstart` / `zoom` / `zoomend`). A pinch fires at 85% closed, and pinching with the other fingers curled no longer reads as a fist.
+- New engine options `sensitivity` (one knob for pinch threshold, reach and flick speed) and `pinchAt` / `pinchRelease`, replacing `pinchEnter` / `pinchExit`.
+- Flicks start from any flat-ish hand, need less travel and speed, and still count when the tracker loses a fast hand mid-motion.
+- Less lag: `performance: 'auto'` starts at full camera rate, low mode no longer caps detection at 15 fps, a clearly closed pinch skips the debounce, and the cursor leads its target between camera frames.
+- Easier edges: a smaller active zone, 10% overscan, and the zone can slide further when you push past an edge.
+- Demo: Sensitivity slider, Light graphics switch (turns on by itself when tracking is slow), and a Tuning panel with live per-finger readings (also `?debug`).
+- Opening a fist no longer fires a right click or click: no pinch can start within 450 ms of a fist (found in the second real-hand test).
+- Script-tag size budget raised from 30 KB to 32 KB.
+
+### Added
+- Windows desktop app preview (`apps/desktop`): a tray app that drives the real cursor with the same engine. Thumb + index clicks and drags, thumb + middle right-clicks, thumb + pinky zooms, a fist scrolls, flicks switch apps. Installer built by CI.
+- Brand identity: the pinch mark, lowercase Unbounded wordmark, lockups, app and tray icons (`.ico`), favicon set, OG card, GitHub social card and README hero, all generated from `tools/brand` (`pnpm brand`). Guide in `docs/BRAND.md`.
+- Optional gesture sound effects: `holohand/sounds` (ESM) and `dist/holohand-sounds.js` (script tag, `HoloHand.sounds()`). Ten synthesized Web Audio sounds, volume and mute, per-sound file overrides, a `stream()` for recording. Off unless you attach it; the core build is unchanged.
+- Demo: a Settings menu with a Sound effects switch and volume, saved in the browser. Record clip now includes the gesture sounds.
+- The hero film has a soundtrack: the same gesture sounds, timed to the real events in the film, over a quiet generated pad.
+- The demo can be built for a sub-path (`BASE=/holohand/`), for GitHub Pages.
+
 ## [0.1.0] - 2026-12-14
 
 ### Added
