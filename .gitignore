@@ -9,3 +9,6 @@ e2e/.cache/
 apps/demo/public/mediapipe/
 apps/demo/public/holohand.js
 apps/demo/public/holohand.js.map
+
+# Private launch kit, kept out of the public repo
+marketing/

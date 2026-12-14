@@ -7,6 +7,9 @@ All notable changes to this project are documented here. The format follows [Kee
 ## [0.1.0] - 2026-12-14
 
 ### Added
+- Holographic-foil visual identity: default cursor colour `#8ff5e1`, overlay restyled to match the demo.
+- Redesigned demo (aurora backdrop, iridescent core, custom gesture glyphs, mobile layout) and Try page.
+- `tools/make-film.mjs`: deterministic 60 fps hero film rendered frame by frame from the real demo.
 - `holohand` library: one script tag adds hand control to any page.
 - Gestures: pinch (click), pinch-drag, open-palm scroll with inertia, swipe left/right/up/down, point, fist, open palm, two-hand scale and rotate.
 - API: `HoloHand.start(options)`, `stop`, `toggle`, `on`, `feed`, `setOptions`, `getState`, plus `holohand:*` DOM CustomEvents.

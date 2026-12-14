@@ -48,7 +48,7 @@ import HoloHand, { GestureEngine } from 'holohand';
 | `badge` | `false` | "Made with HoloHand" corner badge. |
 | `trail` | `true` | Cursor light trail. Disabled with `prefers-reduced-motion`. |
 | `performance` | `'auto'` | `'quality'` (640×480, up to 60 fps detection), `'balanced'` (640×480 @ 30), `'low'` (480×360 @ 15). `'auto'` starts balanced and drops to low if detection stays under 17 fps. |
-| `color` | `'#5ef2ff'` | Accent colour for cursor and skeleton. |
+| `color` | `'#8ff5e1'` | Accent colour for cursor and skeleton. |
 | `numHands` | `2` | Hands to track. `1` is a little faster but disables two-hand gestures. |
 | `delegate` | GPU then CPU | Force `'CPU'` or `'GPU'`. |
 | `assetsBase` | — | Self-host MediaPipe. The folder must contain `vision_bundle.mjs`, `wasm/vision_wasm_internal.{js,wasm}` and `hand_landmarker.task`. |

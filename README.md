@@ -5,17 +5,17 @@
 **Control any webpage with your hands.** Pinch to click, open your palm to scroll, flick to swipe, stretch two hands to zoom.
 One script tag. Runs entirely in your browser. Your camera feed never leaves your device.
 
-[![MIT license](https://img.shields.io/badge/license-MIT-5ef2ff?style=flat-square)](LICENSE)
-[![Size](https://img.shields.io/badge/min-28.9%20KB-5ef2ff?style=flat-square)](#performance)
-[![Dependencies](https://img.shields.io/badge/runtime%20deps-0-5ef2ff?style=flat-square)](packages/holohand/package.json)
-[![Privacy](https://img.shields.io/badge/privacy-100%25%20on--device-b98cff?style=flat-square)](#privacy)
-[![Tests](https://img.shields.io/badge/tests-Vitest%20%2B%20Playwright-b98cff?style=flat-square)](#how-its-tested)
+[![MIT license](https://img.shields.io/badge/license-MIT-8ff5e1?style=flat-square)](LICENSE)
+[![Size](https://img.shields.io/badge/min-28.9%20KB-8ff5e1?style=flat-square)](#performance)
+[![Dependencies](https://img.shields.io/badge/runtime%20deps-0-8ff5e1?style=flat-square)](packages/holohand/package.json)
+[![Privacy](https://img.shields.io/badge/privacy-100%25%20on--device-e59cff?style=flat-square)](#privacy)
+[![Tests](https://img.shields.io/badge/tests-Vitest%20%2B%20Playwright-e59cff?style=flat-square)](#how-its-tested)
 
 [**Live demo**](https://holohand.vercel.app) · [**Try it on any site**](https://holohand.vercel.app/try) · [Docs](docs/API.md)
 
-<a href="https://holohand.vercel.app"><img src="docs/media/hero.gif" alt="A hand grabs a glass panel and drags it, flicks to the next scene, then stretches a holographic object with two hands. A small camera preview shows the tracked hand skeleton." width="720"></a>
+<a href="https://holohand.vercel.app"><img src="docs/media/hero.webp" alt="A hand grabs a glass panel and flings it, flicks to the next scene, then stretches an iridescent holographic object with two hands. A small camera preview shows the tracked hand skeleton." width="800"></a>
 
-<sub>Real recording: the demo site driven by real MediaPipe in headless Chromium, fed a synthetic hand through a fake webcam. [Full-quality MP4](docs/media/hero.mp4).</sub>
+<sub>Rendered frame by frame from the real demo at 60 fps: a synthetic hand is tracked by real MediaPipe, and the library, UI and page run unmodified under a virtual 60 fps clock. [Full-quality 1080p60 MP4](docs/media/hero.mp4).</sub>
 
 </div>
 
@@ -102,7 +102,7 @@ HoloHand.start({
   trail: true,               // cursor trail (off with prefers-reduced-motion)
   performance: 'auto',       // 'quality' | 'balanced' | 'low'
   assetsBase: undefined,     // self-host MediaPipe: '/mediapipe/'
-  color: '#5ef2ff',
+  color: '#8ff5e1',
   engine: { pinchEnter: 0.35, pinchExit: 0.52, mirror: true },
 });
 ```
@@ -137,7 +137,6 @@ pnpm e2e    # 15 end-to-end tests
 packages/holohand   the library (TypeScript, zero deps)
 apps/demo           cinematic demo, "Try it on any site" page, sample pages
 e2e                 Playwright tests + synthetic hand renderer
-marketing           launch kit
 docs                API reference, architecture, status
 ```
 

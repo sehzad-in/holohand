@@ -1,6 +1,5 @@
-import '@fontsource/chakra-petch/500.css';
-import '@fontsource/chakra-petch/600.css';
-import '@fontsource/ibm-plex-sans/400.css';
+import '@fontsource-variable/unbounded';
+import '@fontsource-variable/hanken-grotesk';
 import './style.css';
 import './try.css';
 import HoloHand from 'holohand';

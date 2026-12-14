@@ -44,7 +44,7 @@ test('demo: mouse fallback works without a camera', async ({ browser }) => {
   await page.goto('/');
   await page.click('#mouse');
   await page.click('#counter');
-  await expect(page.locator('#counter')).toHaveText('Pinch here: 1');
+  await expect(page.locator('#count')).toHaveText('1');
   await page.keyboard.press('ArrowRight');
   expect(await page.evaluate(() => (window as any).__scene)).toBe(1);
 });

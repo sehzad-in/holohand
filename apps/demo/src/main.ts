@@ -1,7 +1,5 @@
-import '@fontsource/chakra-petch/500.css';
-import '@fontsource/chakra-petch/600.css';
-import '@fontsource/ibm-plex-sans/400.css';
-import '@fontsource/ibm-plex-sans/500.css';
+import '@fontsource-variable/unbounded';
+import '@fontsource-variable/hanken-grotesk';
 import './style.css';
 import HoloHand from 'holohand';
 
@@ -14,7 +12,7 @@ import { startRecording, download, type Recording } from './recorder';
 
 const $ = <T extends HTMLElement = HTMLElement>(s: string) => document.querySelector(s) as T;
 const params = new URLSearchParams(location.search);
-// ?media hides frame-rate readouts in marketing captures recorded on a software-rendered headless browser.
+// ?media hides frame-rate readouts in promo captures recorded on a software-rendered headless browser.
 const MEDIA = params.has('media');
 const stage = new Stage($<HTMLCanvasElement>('#stage'));
 const scenes = [...document.querySelectorAll<HTMLElement>('.scene')];
@@ -50,9 +48,11 @@ addEventListener('keydown', (e) => {
 
 // Click test.
 let count = 0;
-const counter = $('#counter');
+const counter = $('#counter'), countEl = $('#count');
+counter.setAttribute('aria-label', 'Click test: 0 clicks');
 counter.addEventListener('click', () => {
-  counter.textContent = `Pinch here: ${++count}`;
+  countEl.textContent = String(++count);
+  counter.setAttribute('aria-label', `Click test: ${count} clicks`);
   counter.classList.remove('pop');
   void counter.offsetWidth;
   counter.classList.add('pop');
@@ -87,7 +87,7 @@ const cScale = $('#c-scale'), cRot = $('#c-rot');
 coreScene.addEventListener('wheel', () => (cScale.textContent = `${core.scale.toFixed(2)}×`));
 
 // Telemetry + particles follow the hand.
-const tPose = $('#t-pose'), tPinch = $<HTMLMeterElement>('#t-pinch'), tFps = $('#t-fps'), tHands = $('#t-hands');
+const tPose = $('#t-pose'), tArc = document.getElementById('t-arc')!, tPinchV = $('#t-pinch-v'), tFps = $('#t-fps'), tHands = $('#t-hands');
 const legend = [...document.querySelectorAll<HTMLElement>('.legend span')];
 const LIT: Record<string, number> = { pinch: 0, drag: 1, scroll: 2, swipe: 3, twohand: 4 };
 let litTimer = 0;
@@ -100,7 +100,8 @@ HoloHand.on('move', (d) => {
   handVisible = true;
   stage.setHand(d.clientX as number, d.clientY as number, (d.pinch as number) || 0);
   tPose.textContent = String(d.pose);
-  tPinch.value = d.pinch as number;
+  setPinch((d.pinch as number) || 0);
+  foil(d.clientX as number, d.clientY as number);
 });
 HoloHand.on('handlost', () => { handVisible = false; stage.setHand(null, null); tPose.textContent = 'no hand'; });
 for (const k of Object.keys(LIT)) HoloHand.on(k, () => light(LIT[k]));
@@ -110,7 +111,18 @@ setInterval(() => {
   tFps.textContent = s.status !== 'running' ? s.status : MEDIA ? 'live, on-device' : `${s.fps} fps on ${s.delegate}`;
   tHands.textContent = String(s.hands ?? 0);
 }, 500);
-addEventListener('pointermove', (e) => { if (!handVisible && e.isTrusted) stage.setHand(e.clientX, e.clientY, e.buttons ? 1 : 0); });
+addEventListener('pointermove', (e) => { if (!handVisible && e.isTrusted) { stage.setHand(e.clientX, e.clientY, e.buttons ? 1 : 0); foil(e.clientX, e.clientY); } });
+function setPinch(p: number) {
+  tArc.style.strokeDashoffset = String(100 - p * 100);
+  tArc.style.opacity = p > 0.01 ? '1' : '0';
+  tPinchV.textContent = `${Math.round(p * 100)}%`;
+}
+// The foil edges on every glass panel shift with the hand, like a hologram catching light.
+const root = document.documentElement.style;
+function foil(x: number, y: number) {
+  root.setProperty('--hx', (x / innerWidth).toFixed(3));
+  root.setProperty('--hy', (y / innerHeight).toFixed(3));
+}
 
 // Camera preview toggle.
 let preview = true;
@@ -123,11 +135,12 @@ $('#toggle-preview').addEventListener('click', (e) => {
 
 // Intro: one button to start. Returning visitors who already granted the camera go straight in.
 const intro = $('#intro');
-const hideIntro = () => { intro.classList.add('gone'); document.body.classList.remove('intro-on'); };
+stage.showCore(true);
+const hideIntro = () => { intro.classList.add('gone'); document.body.classList.remove('intro-on'); stage.showCore(current === 1); };
 const engine = params.get('delegate') === 'CPU' ? { delegate: 'CPU' as const } : {};
 async function startHands() {
   hideIntro();
-  const status = await HoloHand.start({ assetsBase: '/mediapipe/', explainer: false, performance: (params.get('perf') as 'low') || 'auto', ...engine });
+  const status = await HoloHand.start({ assetsBase: '/mediapipe/', color: '#8ff5e1', explainer: false, performance: (params.get('perf') as 'low') || 'auto', ...engine });
   if (status !== 'running') tFps.textContent = 'mouse mode';
 }
 $('#start').addEventListener('click', startHands);

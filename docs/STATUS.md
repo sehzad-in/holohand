@@ -20,7 +20,6 @@ _Last updated 14 December 2026. Version 0.1.0, not yet released._
 | README landing page, hero GIF/MP4, OG image | Done | Media generated from the real demo by `pnpm media` |
 | Docs: API, architecture, contributing, code of conduct, security, changelog, issue/PR templates, CI workflow | Done | Reviewed |
 | 10 good first issues, repo description + topics | Drafted | `docs/GOOD_FIRST_ISSUES.md`, `docs/REPO.md` |
-| Marketing kit: 10 reels, Show HN, Product Hunt, X thread, 3 Reddit posts, 14-day calendar, blow-up checklist | Drafted | `marketing/` |
 | Vercel config | Ready, not deployed | `vercel.json`; `pnpm build` passes from a clean root |
 | npm package | Ready, not published | `npm pack --dry-run`: 19 files, 138 kB tarball, README + LICENSE included. The name `holohand` was free on npm when checked. |
 
@@ -40,7 +39,7 @@ pnpm test         # Vitest
 pnpm e2e          # Playwright (renders fake-webcam videos on first run)
 pnpm typecheck
 node packages/holohand/scripts/size.mjs
-pnpm media        # regenerate hero.gif, hero.mp4, og.png
+pnpm media        # render hero.mp4 (1080p60), hero.webp (README, 60 fps), hero.gif (small) and og.png, about 6 min on 4 cores
 ```
 
 ## Known limits
@@ -51,7 +50,7 @@ pnpm media        # regenerate hero.gif, hero.mp4, og.png
 - **Synthetic events are untrusted.** Pages that check `event.isTrusted`, and actions that browsers reserve for real user gestures (file pickers, fullscreen, some popups, clipboard), won't respond to a pinch.
 - **Cross-origin iframes** (embedded videos, payment forms) can't be reached. Same-origin iframes and open shadow roots work.
 - **Strict Content-Security-Policy** sites block the bookmarklet. It shows a message saying so.
-- **The hero media is from a headless browser** with a synthetic hand; the README caption says so. The frame-rate readouts are hidden in those captures. A real-hand recording would be stronger marketing.
+- **The hero film is rendered, not filmed.** `tools/make-film.mjs` tracks a synthetic hand with real MediaPipe, then renders the unmodified demo frame by frame under a virtual 60 fps clock. The README caption says so. A clip of a real hand would be stronger marketing.
 - **Placeholders until launch:** `https://holohand.vercel.app` (live demo) and the jsDelivr snippet (needs `npm publish`). Replace the domain everywhere if Vercel assigns a different one.
 
 ## Launch commands (run only after your go-ahead)
@@ -78,7 +77,7 @@ cd packages/holohand && pnpm build && npm publish --access public
 # 5. Open the good first issues (titles and bodies in docs/GOOD_FIRST_ISSUES.md)
 ```
 
-Then follow `marketing/launch-calendar.md`.
+Then follow your launch calendar.
 
 ## Ready to ship
 
@@ -87,6 +86,5 @@ Then follow `marketing/launch-calendar.md`.
 3. README landing page with hero GIF/MP4 and OG image
 4. Full docs and community files
 5. 10 good first issues, repo description and topics
-6. Marketing kit: 10 reels, Show HN, Product Hunt, X thread, Reddit x3, 14-day calendar, blow-up checklist
 
 Blocked on you: the real-webcam check, then your go-ahead for push, public repo, deploy, npm publish and posting.

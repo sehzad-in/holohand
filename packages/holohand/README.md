@@ -2,7 +2,7 @@
 
 **Control any webpage with your hands.** Pinch to click, open your palm to scroll, flick to swipe, stretch two hands to zoom. Runs entirely in the browser; your camera feed never leaves the device. No analytics.
 
-![HoloHand demo](https://raw.githubusercontent.com/sehzad-in/holohand/main/docs/media/hero.gif)
+![HoloHand demo](https://raw.githubusercontent.com/sehzad-in/holohand/main/docs/media/hero.webp)
 
 [Live demo](https://holohand.vercel.app) · [GitHub](https://github.com/sehzad-in/holohand) · [API reference](https://github.com/sehzad-in/holohand/blob/main/docs/API.md)
 

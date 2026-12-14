@@ -14,25 +14,30 @@ const ITEMS: [string, string][] = [
   ['Just for fun', 'Because waving at your laptop should do something.'],
 ];
 
+const FOIL = ['143,245,225', '157,178,255', '229,156,255', '255,201,163'];
 function thumb(c: HTMLCanvasElement, i: number) {
   const g = c.getContext('2d')!;
-  const W = (c.width = 280), H = (c.height = 200);
-  const grad = g.createLinearGradient(0, 0, W, H);
-  grad.addColorStop(0, '#071a2e');
-  grad.addColorStop(1, i % 3 === 1 ? '#1c1236' : '#04121f');
-  g.fillStyle = grad;
+  const W = (c.width = 336), H = (c.height = 224);
+  g.fillStyle = '#0d0b16';
   g.fillRect(0, 0, W, H);
   g.globalCompositeOperation = 'lighter';
-  for (let k = 0; k < 26; k++) {
-    g.strokeStyle = k % 4 === 0 ? 'rgba(185,140,255,.5)' : 'rgba(94,242,255,.35)';
-    g.lineWidth = 1.2;
+  // Interference ribbons: each card gets its own phase and two foil colours.
+  const a = FOIL[i % 4], b = FOIL[(i + 1) % 4];
+  for (let k = 0; k < 34; k++) {
+    g.strokeStyle = `rgba(${k % 2 ? a : b},${0.08 + (k / 34) * 0.22})`;
+    g.lineWidth = 1;
     g.beginPath();
-    for (let x = 0; x <= W; x += 6) {
-      const y = H / 2 + Math.sin(x * (0.02 + i * 0.003) + k * 0.4 + i) * (20 + k * 2.2) * Math.cos(k * 0.3 + i);
+    for (let x = 0; x <= W; x += 4) {
+      const y = H * 0.55 + Math.sin(x * (0.012 + (i % 5) * 0.002) + k * 0.18 + i * 1.7) * (14 + k * 1.6) + Math.cos(x * 0.03 + i) * 6;
       x ? g.lineTo(x, y) : g.moveTo(x, y);
     }
     g.stroke();
   }
+  const glow = g.createRadialGradient(W * 0.7, H * 0.4, 0, W * 0.7, H * 0.4, W * 0.6);
+  glow.addColorStop(0, `rgba(${a},0.18)`);
+  glow.addColorStop(1, 'rgba(0,0,0,0)');
+  g.fillStyle = glow;
+  g.fillRect(0, 0, W, H);
 }
 
 export function initFeed(root: HTMLElement) {

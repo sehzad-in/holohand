@@ -19,7 +19,6 @@ Requirements: Node 20+, pnpm 10, a webcam for manual testing, and `ffmpeg` on yo
 | `packages/holohand` | The library. `engine.ts` is the pure gesture state machine, `features.ts` the hand-shape math, `index.ts` the browser controller. |
 | `apps/demo` | Demo site, "Try it on any site" page and sandbox pages (Vite + Three.js). |
 | `e2e` | Playwright tests, the synthetic CG hand renderer and the scripted hand timelines. |
-| `marketing` | Launch copy. |
 | `docs` | Architecture notes and project status. |
 
 ## Tests

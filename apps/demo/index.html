@@ -10,19 +10,36 @@
   <meta property="og:image" content="/og.png" />
   <meta property="og:type" content="website" />
   <meta name="twitter:card" content="summary_large_image" />
-  <meta name="theme-color" content="#040914" />
+  <meta name="theme-color" content="#07060c" />
   <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
   <link rel="preload" href="/mediapipe/hand_landmarker.task" as="fetch" crossorigin />
 </head>
 <body class="intro-on">
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <defs>
+      <linearGradient id="foil" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0" stop-color="#8ff5e1" /><stop offset=".35" stop-color="#9db2ff" /><stop offset=".7" stop-color="#e59cff" /><stop offset="1" stop-color="#ffc9a3" />
+      </linearGradient>
+      <symbol id="g-pinch" viewBox="0 0 32 32"><path d="M9 22c2-7 5-11 9-12" /><path d="M23 22c-1-5-3-8-5-9" /><circle cx="18" cy="11" r="2.4" class="f" /></symbol>
+      <symbol id="g-drag" viewBox="0 0 32 32"><circle cx="10" cy="16" r="2.4" class="f" /><path d="M14 16h12m-4-4 4 4-4 4" /></symbol>
+      <symbol id="g-palm" viewBox="0 0 32 32"><path d="M8 13v-3m5 2V6m5 6V5m5 8V8" /><path d="M7 15c0 8 4 12 10 12s9-4 9-12" /></symbol>
+      <symbol id="g-flick" viewBox="0 0 32 32"><path d="M6 21c5-9 13-11 20-8" /><path d="M21 9l5 4-5 3" /></symbol>
+      <symbol id="g-two" viewBox="0 0 32 32"><circle cx="9" cy="16" r="2.4" class="f" /><circle cx="23" cy="16" r="2.4" class="f" /><path d="M5 10 2 16l3 6M27 10l3 6-3 6" /></symbol>
+      <symbol id="g-lock" viewBox="0 0 32 32"><rect x="8" y="14" width="16" height="12" rx="2.5" /><path d="M11 14v-3a5 5 0 0 1 10 0v3" /></symbol>
+    </defs>
+  </svg>
+
   <canvas id="stage" aria-hidden="true"></canvas>
 
   <header class="bar">
-    <a class="mark" href="/" aria-label="HoloHand home"><svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="12" /><circle cx="16" cy="16" r="5" /></svg>HoloHand</a>
+    <a class="mark" href="/" aria-label="HoloHand home">
+      <svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="12.5" /><circle cx="16" cy="16" r="4.5" class="f" /><path d="M16 1.5v5M16 25.5v5M1.5 16h5M25.5 16h5" /></svg>
+      <span>HoloHand</span>
+    </a>
     <nav class="scenes" aria-label="Scenes">
-      <button data-scene="0" aria-current="true"><kbd>1</kbd> Deck</button>
-      <button data-scene="1"><kbd>2</kbd> Core</button>
-      <button data-scene="2"><kbd>3</kbd> Feed</button>
+      <button data-scene="0" aria-current="true"><span class="ix">01</span>Deck</button>
+      <button data-scene="1"><span class="ix">02</span>Core</button>
+      <button data-scene="2"><span class="ix">03</span>Feed</button>
     </nav>
     <div class="actions">
       <a class="ghost" href="/try.html">Try it on any site</a>
@@ -31,68 +48,81 @@
   </header>
 
   <section id="intro" class="intro" aria-labelledby="intro-title">
-    <h1 id="intro-title">Reach into<br />the page.</h1>
-    <p>HoloHand turns your webcam into a touchscreen in the air. Pinch to click, open your palm to scroll, flick to swipe.</p>
+    <h1 id="intro-title"><span>Reach into</span> <span>the page.</span></h1>
+    <p class="lede">Your webcam becomes a touchscreen in the air. Pinch to click, open your palm to scroll, flick to swipe.</p>
     <div class="cta">
       <button id="start" class="primary">Turn on hand control</button>
       <button id="mouse" class="ghost">Use the mouse instead</button>
     </div>
-    <p class="fine">Video is processed in this tab and never leaves your device. No uploads, no analytics.</p>
+    <p class="fine"><svg class="ico" aria-hidden="true"><use href="#g-lock" /></svg>Video stays in this tab. Nothing is uploaded or recorded.</p>
   </section>
 
   <main id="world">
     <section class="scene deck" data-index="0" aria-label="Deck: grab and move panels">
-      <article class="panel" id="grab" style="--x: calc(50vw - 165px); --y: 40vh; --r: -1.5deg">
+      <article class="panel hero" id="grab" style="--x: calc(50vw - 200px); --y: calc(50vh - 150px); --r: -1deg">
+        <div class="pinch-art" aria-hidden="true"><i></i><i></i></div>
         <h2>Grab me</h2>
-        <p>Pinch your thumb and index finger over this panel, move, then let go. It keeps its momentum.</p>
-        <div class="glyph pinch" aria-hidden="true"></div>
+        <p>Pinch your thumb and index finger over this glass, move it, then let go. It keeps its momentum.</p>
       </article>
-      <article class="panel tele" style="--x: 7vw; --y: 16vh; --r: 0.8deg">
+
+      <article class="panel tele" style="--x: 5vw; --y: 15vh; --r: .6deg">
         <h2>Live signal</h2>
+        <div class="gauge" aria-hidden="true">
+          <svg viewBox="0 0 120 70"><path class="track" d="M10 62a50 50 0 0 1 100 0" /><path id="t-arc" class="arc" d="M10 62a50 50 0 0 1 100 0" pathLength="100" /></svg>
+          <b id="t-pinch-v">0%</b><span>pinch</span>
+        </div>
         <dl>
           <dt>Pose</dt><dd id="t-pose">waiting</dd>
-          <dt>Pinch</dt><dd><meter id="t-pinch" min="0" max="1" value="0"></meter></dd>
           <dt>Tracking</dt><dd id="t-fps">off</dd>
           <dt>Hands</dt><dd id="t-hands">0</dd>
         </dl>
       </article>
-      <article class="panel" style="--x: 68vw; --y: 16vh; --r: 1.5deg">
+
+      <article class="panel note" style="--x: calc(95vw - 290px); --y: 15vh; --r: -.8deg">
+        <svg class="ico big" aria-hidden="true"><use href="#g-lock" /></svg>
         <h2>Stays on your device</h2>
-        <p>Hand tracking runs on your GPU with MediaPipe. Frames are never uploaded, stored or measured.</p>
+        <p>Tracking runs on your own GPU. Frames are never uploaded, stored or measured.</p>
         <button class="chip" id="toggle-preview">Hide camera preview</button>
       </article>
-      <article class="panel small" style="--x: 9vw; --y: 62vh; --r: 1deg">
-        <h2>Click test</h2>
-        <button class="chip big" id="counter">Pinch here: 0</button>
+
+      <article class="panel clicker" style="--x: 7vw; --y: calc(100vh - 290px); --r: -.6deg">
+        <button class="orb" id="counter" aria-describedby="count-label"><span id="count">0</span></button>
+        <div>
+          <h2>Click test</h2>
+          <p id="count-label">Pinch over the circle. Every pinch is a real click.</p>
+        </div>
       </article>
-      <article class="panel small" style="--x: 70vw; --y: 66vh; --r: -1deg">
-        <h2>Next</h2>
-        <p>Flick an open hand sideways to swipe to the Core.</p>
-      </article>
+
+      <div class="flick-cue" aria-hidden="true"><span>Flick to the Core</span><i></i><i></i><i></i></div>
     </section>
 
     <section class="scene core" data-index="1" aria-label="Core: scale and rotate a 3D object">
       <div class="core-copy">
-        <h2>Two hands. One object.</h2>
-        <p>Pinch with both hands and stretch to scale. Twist to rotate. One pinch-drag spins it.</p>
-        <p class="readout"><span id="c-scale">1.00×</span><span id="c-rot">0°</span></p>
+        <h2>Two hands.<br />One object.</h2>
+        <p>Pinch with both hands and pull apart to scale. Twist to rotate. One pinch-drag spins it.</p>
+        <dl class="readout">
+          <div><dt>Scale</dt><dd id="c-scale">1.00×</dd></div>
+          <div><dt>Turn</dt><dd id="c-rot">0°</dd></div>
+        </dl>
       </div>
     </section>
 
     <section class="scene feed" data-index="2" aria-label="Feed: scroll with an open palm">
       <div class="feed-scroll" id="feed" tabindex="0">
-        <h2>Open your palm and push.</h2>
-        <p class="lede">The page scrolls with your hand and keeps gliding when you stop. Close your hand to stop scrolling.</p>
+        <header class="feed-head">
+          <h2>Open your palm and push.</h2>
+          <p class="lede">The page scrolls with your hand and glides when you stop. Close your hand to hold it still.</p>
+        </header>
       </div>
     </section>
   </main>
 
   <footer class="legend" aria-label="Gestures">
-    <span><i>🤏</i> Pinch to click</span>
-    <span><i>✊</i> Pinch and move to drag</span>
-    <span><i>✋</i> Open palm to scroll</span>
-    <span><i>👋</i> Flick to swipe</span>
-    <span><i>🙌</i> Two pinches to zoom</span>
+    <span><svg class="ico" aria-hidden="true"><use href="#g-pinch" /></svg>Pinch to click</span>
+    <span><svg class="ico" aria-hidden="true"><use href="#g-drag" /></svg>Pinch and move to drag</span>
+    <span><svg class="ico" aria-hidden="true"><use href="#g-palm" /></svg>Open palm to scroll</span>
+    <span><svg class="ico" aria-hidden="true"><use href="#g-flick" /></svg>Flick to swipe</span>
+    <span><svg class="ico" aria-hidden="true"><use href="#g-two" /></svg>Two pinches to zoom</span>
   </footer>
 
   <div id="rec-hud" class="rec-hud" hidden>

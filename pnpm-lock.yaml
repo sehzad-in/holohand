@@ -23,11 +23,11 @@ importers:
 
   apps/demo:
     dependencies:
-      '@fontsource/chakra-petch':
-        specifier: ^5.2.0
+      '@fontsource-variable/hanken-grotesk':
+        specifier: ^5.3.1
         version: 5.3.1
-      '@fontsource/ibm-plex-sans':
-        specifier: ^5.2.0
+      '@fontsource-variable/unbounded':
+        specifier: ^5.3.1
         version: 5.3.1
       holohand:
         specifier: workspace:*
@@ -135,11 +135,11 @@ packages:
       '@noble/hashes':
         optional: true
 
-  '@fontsource/chakra-petch@5.3.1':
-    resolution: {integrity: sha512-iaiiswPq+z+jp4eNJBheTqhEnU3ykOHTqHBVYqk/g1qOJBfWAFdzTR7d1iFGmL38ZEFdNIPw7PbYkADYdwb7UA==}
+  '@fontsource-variable/hanken-grotesk@5.3.1':
+    resolution: {integrity: sha512-ySeVPck2WO9F12RQchVM102SIfKWVR7mnP0cMBMO9XN2hKduqluDJkZ3mCVKRcWP9YaZj4ZZ9gKNitzGc9izFA==}
 
-  '@fontsource/ibm-plex-sans@5.3.1':
-    resolution: {integrity: sha512-hoPG0UApEs3Ih291ylTaf0nRsX8XJOC6xixDJrjyycEUtsNaEG7u4d2YSljBtxfeMtyBJYITGZXq2ssa1J4nQA==}
+  '@fontsource-variable/unbounded@5.3.1':
+    resolution: {integrity: sha512-05+bMKGnxFdMNZwlXijz5sETGkd5/pWTGkNPS9FVLzzFmFA/88J8wMBt+vQTT7Ta6dcnXwm7m0h1cWeSVN0/Pw==}
 
   '@jridgewell/gen-mapping@0.3.13':
     resolution: {integrity: sha512-2kkt/7niJ6MgEPxF0bYdQ6etZaA+fQvDcLKckhy1yIQOzaoKjBBjSj63/aLVjYE3qhRt5dvM+uUyfCg6UKCBbA==}
@@ -793,9 +793,9 @@ snapshots:
 
   '@exodus/bytes@1.16.0': {}
 
-  '@fontsource/chakra-petch@5.3.1': {}
+  '@fontsource-variable/hanken-grotesk@5.3.1': {}
 
-  '@fontsource/ibm-plex-sans@5.3.1': {}
+  '@fontsource-variable/unbounded@5.3.1': {}
 
   '@jridgewell/gen-mapping@0.3.13':
     dependencies:

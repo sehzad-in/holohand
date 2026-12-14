@@ -47,7 +47,7 @@ type Listener = (detail: Record<string, unknown>) => void;
 
 const DEFAULTS: HoloHandOptions = {
   camera: true, preview: 'bottom-right', cursor: true, synthetic: true, swipeKeys: true, twoHandZoom: true,
-  magnetic: true, explainer: true, coach: true, badge: false, trail: true, performance: 'auto', color: '#5ef2ff',
+  magnetic: true, explainer: true, coach: true, badge: false, trail: true, performance: 'auto', color: '#8ff5e1',
   engine: {}, numHands: 2,
 };
 

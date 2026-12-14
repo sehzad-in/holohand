@@ -10,28 +10,32 @@ function holoVideo(): HTMLVideoElement | null {
   return document.querySelector('holohand-overlay')?.shadowRoot?.querySelector('video') || null;
 }
 
+const FONT_D = '"Unbounded Variable", sans-serif', FONT_B = '"Hanken Grotesk Variable", sans-serif';
+function foilGrad(g: CanvasRenderingContext2D, x: number, y: number, w: number, h: number) {
+  const gr = g.createLinearGradient(x, y, x + w, y + h);
+  gr.addColorStop(0, '#8ff5e1'); gr.addColorStop(0.35, '#9db2ff'); gr.addColorStop(0.7, '#e59cff'); gr.addColorStop(1, '#ffc9a3');
+  return gr;
+}
+
 function drawBadge(g: CanvasRenderingContext2D, W: number, H: number) {
   const s = H / 720;
   const text = 'Made with HoloHand';
   g.save();
-  g.font = `600 ${22 * s}px "Chakra Petch", sans-serif`;
+  g.font = `400 ${19 * s}px ${FONT_D}`;
   const tw = g.measureText(text).width;
-  const w = tw + 64 * s, h = 46 * s, x = W - w - 26 * s, y = H - h - 26 * s;
-  g.fillStyle = 'rgba(4,9,20,.78)';
-  g.strokeStyle = 'rgba(94,242,255,.6)';
+  const w = tw + 62 * s, h = 46 * s, x = W - w - 26 * s, y = H - h - 26 * s;
+  g.fillStyle = 'rgba(7,6,12,.8)';
+  g.strokeStyle = foilGrad(g, x, y, w, h);
   g.lineWidth = 1.5 * s;
   g.beginPath();
   g.roundRect(x, y, w, h, h / 2);
   g.fill();
   g.stroke();
-  g.fillStyle = '#5ef2ff';
-  g.shadowColor = '#5ef2ff';
-  g.shadowBlur = 12 * s;
+  g.fillStyle = foilGrad(g, x + 16 * s, y + 14 * s, 16 * s, 16 * s);
   g.beginPath();
-  g.arc(x + 24 * s, y + h / 2, 6 * s, 0, 7);
+  g.arc(x + 24 * s, y + h / 2, 6.5 * s, 0, 7);
   g.fill();
-  g.shadowBlur = 0;
-  g.fillStyle = '#e6f7ff';
+  g.fillStyle = '#f2eff8';
   g.textBaseline = 'middle';
   g.fillText(text, x + 40 * s, y + h / 2 + 1 * s);
   g.restore();
@@ -40,22 +44,20 @@ function drawBadge(g: CanvasRenderingContext2D, W: number, H: number) {
 function drawEndCard(g: CanvasRenderingContext2D, W: number, H: number, k: number) {
   const s = H / 720;
   g.save();
-  g.fillStyle = `rgba(4,9,20,${0.88 * k})`;
+  g.fillStyle = `rgba(7,6,12,${0.9 * k})`;
   g.fillRect(0, 0, W, H);
   g.globalAlpha = k;
   g.textAlign = 'center';
-  g.fillStyle = '#f3fdff';
-  g.shadowColor = '#5ef2ff';
-  g.shadowBlur = 30 * s;
-  g.font = `600 ${84 * s}px "Chakra Petch", sans-serif`;
+  g.font = `300 ${88 * s}px ${FONT_D}`;
+  const tw = g.measureText('HoloHand').width;
+  g.fillStyle = foilGrad(g, W / 2 - tw / 2, H / 2 - 90 * s, tw, 90 * s);
   g.fillText('HoloHand', W / 2, H / 2 - 10 * s);
-  g.shadowBlur = 0;
-  g.fillStyle = '#b9d3df';
-  g.font = `400 ${28 * s}px "IBM Plex Sans", sans-serif`;
+  g.fillStyle = '#cfcadf';
+  g.font = `400 ${28 * s}px ${FONT_B}`;
   g.fillText('Control any webpage with your hands', W / 2, H / 2 + 46 * s);
-  g.fillStyle = '#5ef2ff';
-  g.font = `500 ${24 * s}px "Chakra Petch", sans-serif`;
-  g.fillText('github.com/sehzad-in/holohand', W / 2, H / 2 + 96 * s);
+  g.fillStyle = '#9a94ae';
+  g.font = `400 ${20 * s}px ${FONT_D}`;
+  g.fillText('github.com/sehzad-in/holohand', W / 2, H / 2 + 100 * s);
   g.restore();
 }
 

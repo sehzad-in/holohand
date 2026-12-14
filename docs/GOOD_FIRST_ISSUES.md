@@ -52,7 +52,7 @@ On sites whose CSP allows our script but blocks `connect-src` to the asset host,
 
 Write short recipes: (a) next/previous slide with swipes in Reveal.js, (b) pinch-to-zoom an image with `holohand:twohand`, (c) pause a video with a fist.
 
-### 10. Reduce GIF size of the hero in `tools/make-media.mjs`
+### 10. Reduce GIF size of the hero in `tools/make-film.mjs`
 **Label:** `tooling`
 
-The hero GIF is ~5 MB. Try `gifski` if available, cropping, or a shorter loop, and keep it under 3 MB without making it look worse.
+The hero GIF is several MB. Try `gifski` if available, cropping, or a shorter loop, and keep it under 3 MB without making it look worse.
