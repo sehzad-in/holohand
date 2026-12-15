@@ -67,6 +67,8 @@ export class DesktopMapper {
   /** Where the current pinch should click: where the cursor was before the fingers began to close. */
   private press: { x: number; y: number } | null = null;
   private lastClick: { t: number; x: number; y: number } | null = null;
+  /** A left click held back a moment because the hand may be closing into a fist (see suspectClosing()). */
+  private heldTap: { x: number; y: number; until: number } | null = null;
   private aim = new PalmAim();
   readonly pointer = new Pointer();
   readonly rest = new RestGuard();
@@ -96,6 +98,10 @@ export class DesktopMapper {
     const shutFor = now - this.closedT;
     if (shutFor > Math.max(STALE_PINCH_MS, this.frameDt * 3.5)) return true;
     return curled && shutFor > Math.max(150, this.frameDt * 1.5) && this.straightLog.some((e) => e.n >= 3);
+  }
+  /** Curled shut now, and open (3+ straight fingers) less than a second ago: maybe a tap, maybe a fist on its way. */
+  private suspectClosing(curled: boolean): boolean {
+    return curled && this.straightLog.some((e) => e.n >= 3);
   }
   private get fistGuard() { return Math.max(FIST_GUARD_MS, this.frameDt * 3); }
   private frameDt = 33;
@@ -218,6 +224,17 @@ export class DesktopMapper {
       if (at) { clickAt('left', at); cues.push('click'); }
     } else this.dwell.reset();
 
+    // A held-back tap clicks a moment later unless the hand turned out to be closing into a fist.
+    if (this.heldTap) {
+      const h = this.heldTap;
+      if (!hand || fistPose || this.fist.active || closure >= thr || events.some((e) => e.type === 'pinchstart')) this.heldTap = null;
+      else if (now >= h.until) { this.heldTap = null; clickAt('left', h); cues.push('click'); }
+    }
+    const tapOrHold = (at: { x: number; y: number }) => {
+      if (this.suspectClosing(curled)) this.heldTap = { x: at.x, y: at.y, until: now + Math.max(120, this.frameDt * 2.5) };
+      else { clickAt('left', at); cues.push('click'); }
+    };
+
     let endPress = false;
     for (const e of events) {
       const finger = e.finger || 'index';
@@ -256,6 +273,7 @@ export class DesktopMapper {
           this.dwell.reset();
           this.closedT = -1;
           this.straightLog = [];
+          this.heldTap = null;
           cues.push('lost');
           break;
         case 'pinchstart':
@@ -271,8 +289,7 @@ export class DesktopMapper {
         case 'pinch':
           // A tap (pinch + release without moving). Click where the pinch began.
           if (finger === 'index' && g.leftClick && armed && !this.nearFist && now - this.lastFistT > this.fistGuard && !this.pinchTainted) {
-            clickAt('left', pressAt());
-            cues.push('click');
+            tapOrHold(pressAt());
           }
           break;
         case 'rightclick':
@@ -310,8 +327,7 @@ export class DesktopMapper {
               actions.push({ t: 'up', b: 'left' });
               cues.push('drag');
             } else if (g.leftClick && clean) {
-              clickAt('left', p.at);
-              cues.push('click');
+              tapOrHold(p.at);
             }
           }
           if (finger === 'index' || e.type === 'dragend') this.endDrag(actions);

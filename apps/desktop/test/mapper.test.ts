@@ -71,7 +71,22 @@ describe('DesktopMapper', () => {
     a.push(...m.map([ev('move')], 366, palm(366, 0), false, 1, 0.85).actions);
     a.push(...m.map([ev('pinchstart', { finger: 'index' }), ev('move')], 400, palm(400, 0), false, 1, 0.85).actions);
     a.push(...m.map([ev('pinchend', { finger: 'index' }), ev('pinch', { finger: 'index' })], 520, palm(520, 0), false, 0.3, 0.85).actions);
+    // Curled and open a moment ago: the click waits ~120 ms to rule out a fist, then lands.
+    expect(a.filter((x) => x.t === 'click')).toHaveLength(0);
+    for (let t = 553; t <= 700; t += 33) a.push(...m.map([ev('move')], t, palm(t, 0), false, 0.3, 0.85).actions);
     expect(a.filter((x) => x.t === 'click')).toHaveLength(1);
+  });
+
+  it('an open hand snapping shut, its index tapping the thumb on the way into a fist, never clicks', () => {
+    const m = new DesktopMapper(noRest);
+    const a: { t: string }[] = [];
+    for (let t = 0; t <= 300; t += 100) a.push(...m.map([ev('move')], t, palm(t, 4), false, 0.2, 0.85).actions);
+    // The pinch is reported the frame the fingers meet, and released the next as the index tucks under the thumb.
+    a.push(...m.map([ev('pinchstart', { finger: 'index' }), ev('move')], 400, palm(400, 1), false, 0.95, 0.85).actions);
+    a.push(...m.map([ev('pinchend', { finger: 'index' }), ev('pinch', { finger: 'index' })], 500, palm(500, 0), false, 0.6, 0.85).actions);
+    // Then the fist is recognised.
+    for (let t = 600; t <= 900; t += 100) a.push(...m.map([ev('move')], t, palm(t, 0), true, 0.6, 0.85).actions);
+    expect(a.filter((x) => x.t === 'click' || x.t === 'down')).toEqual([]);
   });
 
   it('a hand closing into a fist never starts a drag, even when the fingertips jump before the fist shows', () => {
