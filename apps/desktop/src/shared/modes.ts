@@ -59,7 +59,7 @@ export const MODES: Record<string, Mode> = {
   },
   head: {
     label: 'Hands-free (head)',
-    blurb: 'Turn your head to move the cursor and hold still to click. Quick turns go far, slow turns back barely move it: that is how you re-centre.',
+    blurb: 'Turn your head to move the cursor and hold still to click. Quick turns go far, slow turns back barely move it: that is how you re-centre. Close your eyes for 1.5 s to pause or resume.',
     patch: { control: 'head', dwellMs: 1000, mouthClick: false, restGuard: true, sensitivity: 6, smoothing: 7, gestures: { ...all(true) } },
   },
 };

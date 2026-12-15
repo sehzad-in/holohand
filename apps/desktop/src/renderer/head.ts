@@ -24,6 +24,12 @@ const NOSE = 1, EYE_R = 33, EYE_L = 263;
 const SPAN_X = 0.55, SPAN_Y = 0.4;
 /** Mouth click: open past OPEN, close below SHUT, within this many ms. A longer opening (a yawn) does nothing. */
 export const MOUTH = { OPEN: 0.5, SHUT: 0.25, MIN_MS: 120, MAX_MS: 800 };
+/**
+ * Hands-free pause: close both eyes for HOLD_MS to pause, again to resume. Someone who can't reach the keyboard needs
+ * a way to stop the cursor (to read, talk or rest) without a dwell click landing wherever they stop. Any closed-eye
+ * moment (a blink) also holds the cursor still, because the head dips slightly as the eyes close.
+ */
+export const EYES = { CLOSED: 0.55, OPEN: 0.3, HOLD_MS: 1500 };
 
 export function headPoint(f: FaceInput, aspect: number): { x: number; y: number; d: number } | null {
   const l = f.landmarks;
@@ -44,6 +50,10 @@ export class HeadMapper {
   private mouth: { t: number; at: { x: number; y: number } } | null = null;
   private present = false;
   private foundAt = 0;
+  private closedAt: number | null = null;
+  private toggled = false;
+  /** Paused by closing the eyes: the face is still tracked but nothing moves or clicks. */
+  paused = false;
   screenAspect = 16 / 9;
 
   constructor(public s: Settings) {}
@@ -67,6 +77,27 @@ export class HeadMapper {
       return { actions, cues };
     }
     if (!this.present) { this.present = true; this.foundAt = now; this.fx.reset(); this.fy.reset(); cues.push('found'); }
+    // --- Eyes: a long close toggles pause; any close holds the cursor.
+    const eyes = Math.min(face!.blend.eyeBlinkLeft ?? 0, face!.blend.eyeBlinkRight ?? 0);
+    if (eyes > EYES.CLOSED) {
+      this.closedAt ??= now;
+      if (!this.toggled && now - this.closedAt >= EYES.HOLD_MS) {
+        this.toggled = true;
+        this.paused = !this.paused;
+        this.mouth = null;
+        this.dwell.reset();
+        cues.push(this.paused ? 'pause' : 'resume');
+      }
+    } else if (eyes < EYES.OPEN) {
+      if (this.toggled && !this.paused) this.pointer.reacquire('precise');
+      this.closedAt = null;
+      this.toggled = false;
+    }
+    if (this.paused || this.closedAt !== null) {
+      this.fx.reset(); this.fy.reset();
+      this.pointer.reacquire('precise');
+      return { actions, cues };
+    }
     const sm = 1.2 * Math.pow(0.8, this.s.smoothing - 5);
     this.fx.minCutoff = this.fy.minCutoff = sm;
     const x = this.fx.filter(p.x / SPAN_X, now), y = this.fy.filter(p.y / SPAN_Y, now);
@@ -98,5 +129,5 @@ export class HeadMapper {
   }
 
   syncCursor(x: number, y: number) { this.pointer.jump(x, y); }
-  reset() { this.present = false; this.mouth = null; this.dwell.reset(); this.pointer.reset(); }
+  reset() { this.present = false; this.mouth = null; this.closedAt = null; this.toggled = false; this.paused = false; this.dwell.reset(); this.pointer.reset(); }
 }

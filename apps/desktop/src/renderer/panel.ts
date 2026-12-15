@@ -308,7 +308,7 @@ api.onTelemetry((t) => {
   const st = $('#status');
   st.dataset.state = t.status;
   const head = settings?.control === 'head';
-  st.querySelector('span')!.textContent = t.status === 'running' ? (t.hands ? (head ? 'Face found' : 'Hand found') : head ? 'Face the camera' : 'Show your hand') : STATUS[t.status];
+  st.querySelector('span')!.textContent = t.status === 'running' ? (t.hands ? (head ? (t.pose === 'paused' ? 'Paused: close your eyes again to resume' : 'Face found') : 'Hand found') : head ? 'Face the camera' : 'Show your hand') : STATUS[t.status];
   // Hysteresis so the hint doesn't blink at the threshold.
   const dark = $('#dark');
   if (t.light !== undefined) dark.hidden = t.status !== 'running' ? true : dark.hidden ? t.light > 0.16 : t.light > 0.22;

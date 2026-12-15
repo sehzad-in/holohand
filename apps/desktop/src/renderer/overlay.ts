@@ -206,6 +206,7 @@ requestAnimationFrame(animate);
 // ---------- pipeline ----------
 function cue(name: string) {
   if (name === 'grab') sounds.play('grab');
+  if (name === 'pause' || name === 'resume') { gestureLabel = name === 'pause' ? 'paused' : 'resumed'; gestureUntil = performance.now() + 1500; }
   if (['click', 'right-click', 'drag', 'zoom'].includes(name) || name.startsWith('swipe-')) {
     gestureLabel = name;
     gestureUntil = performance.now() + 900;
@@ -255,12 +256,12 @@ function processHead(face: FaceInput | null, t: number) {
   lastHands = [];
   if (face && !faceSeen && realCursor) { head.syncCursor(realCursor.x, realCursor.y); cur.x = cur.tx = realCursor.x; cur.y = cur.ty = realCursor.y; cur.vx = cur.vy = 0; }
   faceSeen = !!face;
-  cur.visible = !!face;
+  cur.visible = !!face && !head.paused;
   const { actions, cues } = head.map(face, t, engine.o.aspect);
   if (t - lastBeat > 400) { lastBeat = t; api.alive(); }
   send(actions);
   for (const c of cues) cue(c);
-  if (t - lastTelemetry > 45) { lastTelemetry = t; telemetry(face ? 1 : 0, face ? 'head' : 'none', face?.blend.jawOpen ?? 0); }
+  if (t - lastTelemetry > 45) { lastTelemetry = t; telemetry(face ? 1 : 0, face ? (head.paused ? 'paused' : 'head') : 'none', face?.blend.jawOpen ?? 0); }
 }
 
 function telemetry(faceCount?: number, facePose?: string, jaw?: number) {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { HeadMapper, MOUTH, headPoint, type FaceInput } from '../src/renderer/head';
+import { EYES, HeadMapper, MOUTH, headPoint, type FaceInput } from '../src/renderer/head';
 import { DEFAULT_SETTINGS, mergeSettings, type InputAction } from '../src/shared/types';
 import { applyMode } from '../src/shared/modes';
 
@@ -63,5 +63,35 @@ describe('head pointer', () => {
     const fr: [number, null][] = [];
     for (let t = 0; t < 2000; t += 33) fr.push([t, null]);
     expect(run(h, fr)).toEqual([]);
+  });
+
+  it('closing both eyes for 1.5 s pauses (no moves, no dwell clicks); doing it again resumes', () => {
+    const h = new HeadMapper(S);
+    const shut = (f: FaceInput): FaceInput => ({ ...f, blend: { ...f.blend, eyeBlinkLeft: 0.9, eyeBlinkRight: 0.9 } });
+    let t = 0;
+    const cues: string[] = [];
+    const step = (f: FaceInput) => { const o = h.map(f, (t += 33), 4 / 3); cues.push(...o.cues); return o.actions; };
+    for (let i = 0; i < 20; i++) step(face(0));
+    for (let i = 0; i * 33 < EYES.HOLD_MS + 100; i++) expect(step(shut(face(0)))).toEqual([]);
+    expect(h.paused).toBe(true);
+    for (let i = 0; i < 5; i++) step(face(0));
+    // Paused: turning the head and holding still for 3 s does nothing at all.
+    const a: InputAction[] = [];
+    for (let i = 0; i < 90; i++) a.push(...step(face(-0.2)));
+    expect(a).toEqual([]);
+    for (let i = 0; i * 33 < EYES.HOLD_MS + 100; i++) step(shut(face(-0.2)));
+    for (let i = 0; i < 5; i++) step(face(-0.2));
+    expect(h.paused).toBe(false);
+    expect(step(face(-0.2)).some((x) => x.t === 'move')).toBe(true);
+    expect(cues.filter((c) => c === 'pause' || c === 'resume')).toEqual(['pause', 'resume']);
+  });
+
+  it('a normal blink never pauses or clicks, and holds the cursor while the eyes are shut', () => {
+    const h = new HeadMapper(S);
+    let t = 0;
+    for (let i = 0; i < 20; i++) h.map(face(0), (t += 33), 4 / 3);
+    const blink = { ...face(0.05), blend: { jawOpen: 0, eyeBlinkLeft: 0.95, eyeBlinkRight: 0.9 } };
+    for (let i = 0; i < 6; i++) expect(h.map(blink, (t += 33), 4 / 3).actions).toEqual([]);
+    expect(h.paused).toBe(false);
   });
 });

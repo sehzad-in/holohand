@@ -5,7 +5,7 @@ All notable changes to this project are documented here. The format follows [Kee
 ## [Unreleased]
 
 ### Desktop 0.6.0: hands-free, practice, and fixes
-- **Hands-free head control** ("Control with: My head", or the Hands-free mode): turn your head to move the cursor; quick turns go far, slow turns back barely move it. Hold still to click, or switch on "Open your mouth to click". Runs on-device with MediaPipe's face model, bundled with the app.
+- **Hands-free head control** ("Control with: My head", or the Hands-free mode): turn your head to move the cursor; quick turns go far, slow turns back barely move it. Hold still to click, or switch on "Open your mouth to click". Runs on-device with MediaPipe's face model, bundled with the app. Close both eyes for 1.5 s to pause (no moves, no clicks) and again to resume, so reading or talking never triggers a dwell click.
 - **Practice targets**: click 8 targets with your hand, get a score and one setting to change.
 - **"Too dark" hint** when the camera picture is too dim for reliable tracking.
 - **Modes in the tray menu**, and arrow keys move between modes in the panel.

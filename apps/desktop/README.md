@@ -34,7 +34,7 @@ One click sets HoloHand up for a situation; every setting stays editable afterwa
 | Hands busy (cooking, workshop) | Less reach, forgiving pinches, fist to scroll, flick up / down to turn the page. |
 | Couch and media | Most reach, flicks for next / previous track, volume and pause. |
 | Steady help (shaky or tired hands) | Click by holding still, maximum steadiness, gentler pinches, flicks off. |
-| Hands-free (head) | Your head drives the cursor: turn to move, hold still to click (or open your mouth, if you switch that on). For when hands are busy, tired or not an option. |
+| Hands-free (head) | Your head drives the cursor: turn to move, hold still to click (or open your mouth, if you switch that on). Close both eyes for 1.5 s to pause (read, talk, rest), and again to resume. For when hands are busy, tired or not an option. |
 
 ## Practice
 
