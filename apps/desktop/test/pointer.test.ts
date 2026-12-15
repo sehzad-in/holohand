@@ -5,7 +5,7 @@ import { MODES, applyMode } from '../src/shared/modes';
 import { PeakCounter, calibrate } from '../src/shared/calibrate';
 import { SHORTCUT_BY_ID } from '../src/shared/shortcuts';
 import { Dwell, Pointer, RestGuard, type PointerFrame, type PointerTuning } from '../src/renderer/pointer';
-import { DesktopMapper, engineOptions, type EngineEvent } from '../src/renderer/mapper';
+import { DesktopMapper, engineOptions, pinchClosure, type EngineEvent } from '../src/renderer/mapper';
 import { palmSample, type HandSample } from '../src/renderer/hand-gestures';
 import { DEFAULT_SETTINGS, mergeSettings, type InputAction, type PointerMode, type Settings } from '../src/shared/types';
 
@@ -188,7 +188,7 @@ function replay(name: string, patch: Partial<Settings>) {
     const events = engine.update(f.hands, t) as unknown as EngineEvent[];
     const st = engine.state as unknown as { fingers: number[]; threshold: number };
     const p = f.hands.length ? palmSample(f.hands[0].landmarks, t, fx.aspect) : null;
-    for (const a of m.map(events, t, p, engine.state.pose === 'fist', Math.max(...st.fingers), st.threshold).actions) acts.push({ ...a, at: t });
+    for (const a of m.map(events, t, p, engine.state.pose === 'fist', pinchClosure(st.fingers, s.gestures), st.threshold).actions) acts.push({ ...a, at: t });
   }
   return acts;
 }
@@ -357,5 +357,13 @@ describe('press point', () => {
     run([ev('pinchend'), ev('pinch', { x: 0.4, y: 0.45 }), ev('move', { x: 0.4, y: 0.45 })], 600, 0.2);
     expect(clickAt).not.toBeNull();
     expect(Math.hypot(clickAt!.x - before.x, clickAt!.y - before.y)).toBeLessThan(0.005);
+  });
+});
+
+describe('pinch closure', () => {
+  it('ignores the ring finger and fingers whose gesture is off', () => {
+    const g = DEFAULT_SETTINGS.gestures;
+    expect(pinchClosure([0.2, 0.3, 0.9, 0.1], g)).toBe(0.3);
+    expect(pinchClosure([0.2, 0.8, 0.1, 0.1], { ...g, rightClick: false })).toBe(0.2);
   });
 });

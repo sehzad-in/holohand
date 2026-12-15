@@ -373,3 +373,8 @@ export function engineOptions(s: Settings, supported: Record<string, unknown>): 
   }
   return o;
 }
+
+/** Closure of the fingers that can click (index, middle, pinky), as far as their gestures are on. */
+export function pinchClosure(f: number[], g: Settings['gestures']): number {
+  return Math.max(g.leftClick || g.drag ? f[0] || 0 : 0, g.rightClick ? f[1] || 0 : 0, g.zoom ? f[3] || 0 : 0);
+}

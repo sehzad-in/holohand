@@ -180,7 +180,7 @@ export class Pointer {
  * nearly edge-on (|nz| < 0.3).
  */
 export const REST_NZ = 0.35;
-export const REST_LOW_Y = 0.9;
+export const REST_LOW_Y = 0.92;
 const REST_IN_MS = 160, REST_OUT_MS = 220, ARM_MS = 250;
 
 export class RestGuard {

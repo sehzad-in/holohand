@@ -6,7 +6,7 @@
 import { GestureEngine, defaultEngineOptions } from 'holohand/engine';
 import { loadTracker, type Tracker } from 'holohand/tracker';
 import type { HandInput } from 'holohand/types';
-import { DesktopMapper, engineOptions, type EngineEvent } from './mapper';
+import { DesktopMapper, engineOptions, pinchClosure, type EngineEvent } from './mapper';
 import { palmSample } from './hand-gestures';
 import { filterHands } from './hands';
 import { Sounds } from './sounds';
@@ -220,7 +220,9 @@ function process(hands: HandInput[], t: number) {
   const events = engine.update(hands, t) as unknown as EngineEvent[];
   const palm = hands.length ? palmSample(hands[0].landmarks, t, engine.o.aspect) : null;
   const st = engine.state as unknown as { fingers?: number[]; pinch?: number };
-  const closure = Math.max(...(st.fingers || [st.pinch || 0]));
+  // Pinch closure of the fingers that can click (index, middle, pinky). The ring finger curls on its own in a relaxed
+  // hand and owns no gesture: counting it would slow or freeze the cursor for nothing.
+  const closure = st.fingers ? pinchClosure(st.fingers, settings.gestures) : st.pinch || 0;
   // Precise (mouse-like) mode carries on from wherever the real cursor is: the user may have used the mouse meanwhile.
   if (realCursor && events.some((e) => e.type === 'handfound')) {
     mapper.syncCursor(realCursor.x, realCursor.y);
