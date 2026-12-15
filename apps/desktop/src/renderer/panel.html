@@ -44,6 +44,12 @@
       <p class="mode-blurb" id="mode-blurb"></p>
 
       <h2>Feel</h2>
+      <label class="row"><span><b>Control with</b><small>Your hand, or hands-free with your head (turn to move, hold still or open your mouth to click)</small></span>
+        <select data-k="control">
+          <option value="hand">My hand</option>
+          <option value="head">My head (hands-free)</option>
+        </select></label>
+      <label class="row" id="mouth-row"><span><b>Open your mouth to click</b><small>A quick open and close clicks. Talking can trigger it, so it's off by default</small></span><button class="switch" role="switch" data-k="mouthClick"><i></i></button></label>
       <label class="row"><span><b>Cursor style</b><small id="pointer-help">Like a mouse: slow moves are precise, fast moves go far. Drop your hand and raise it again to reposition</small></span>
         <select data-k="pointer">
           <option value="precise">Mouse-like (recommended)</option>

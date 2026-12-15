@@ -69,6 +69,18 @@ $('#enabled').addEventListener('click', () => set('enabled', !settings.enabled))
 
 // "Set up for…" modes: one click, then every setting stays editable.
 $('#modes').innerHTML = Object.entries(MODES).map(([id, m]) => `<button type="button" class="mode" role="radio" data-mode="${id}">${esc(m.label)}</button>`).join('');
+// Radio-group keyboard: arrows move between modes (and choose), as screen-reader users expect.
+$('#modes').addEventListener('keydown', (e) => {
+  const btns = [...document.querySelectorAll<HTMLElement>('[data-mode]')];
+  const i = btns.indexOf(document.activeElement as HTMLElement);
+  if (i < 0) return;
+  const d = e.key === 'ArrowRight' || e.key === 'ArrowDown' ? 1 : e.key === 'ArrowLeft' || e.key === 'ArrowUp' ? -1 : 0;
+  if (!d) return;
+  e.preventDefault();
+  const next = btns[(i + d + btns.length) % btns.length];
+  next.focus();
+  next.click();
+});
 $('#modes').addEventListener('click', async (e) => {
   const b = (e.target as HTMLElement).closest<HTMLElement>('[data-mode]');
   const patch = b && applyMode(b.dataset.mode!);
@@ -90,8 +102,13 @@ function render() {
   $('#power-sub').textContent = settings.enabled
     ? 'Your hand moves the cursor everywhere: any app, any site.'
     : 'Paused. Your mouse and keyboard work as usual.';
-  for (const b of document.querySelectorAll<HTMLElement>('[data-mode]')) b.setAttribute('aria-checked', String(b.dataset.mode === settings.mode));
+  for (const b of document.querySelectorAll<HTMLElement>('[data-mode]')) {
+    const on = b.dataset.mode === settings.mode;
+    b.setAttribute('aria-checked', String(on));
+    b.tabIndex = on || (!MODES[settings.mode] && b.dataset.mode === 'everyday') ? 0 : -1;
+  }
   $('#mode-blurb').textContent = MODES[settings.mode]?.blurb || '';
+  $('#mouth-row').hidden = settings.control !== 'head';
   $('#pointer-help').textContent = settings.pointer === 'direct'
     ? 'Your hand zone maps onto the whole screen: put your hand where you want the cursor'
     : 'Like a mouse: slow moves are precise, fast moves go far. Drop your hand and raise it again to reposition';
@@ -290,7 +307,8 @@ api.onTelemetry((t) => {
   calibStep(t);
   const st = $('#status');
   st.dataset.state = t.status;
-  st.querySelector('span')!.textContent = t.status === 'running' ? (t.hands ? 'Hand found' : 'Show your hand') : STATUS[t.status];
+  const head = settings?.control === 'head';
+  st.querySelector('span')!.textContent = t.status === 'running' ? (t.hands ? (head ? 'Face found' : 'Hand found') : head ? 'Face the camera' : 'Show your hand') : STATUS[t.status];
   // Hysteresis so the hint doesn't blink at the threshold.
   const dark = $('#dark');
   if (t.light !== undefined) dark.hidden = t.status !== 'running' ? true : dark.hidden ? t.light > 0.16 : t.light > 0.22;

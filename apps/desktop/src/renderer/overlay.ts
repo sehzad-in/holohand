@@ -10,6 +10,8 @@ import { DesktopMapper, engineOptions, pinchClosure, type EngineEvent } from './
 import { palmSample } from './hand-gestures';
 import { filterHands } from './hands';
 import { Sounds } from './sounds';
+import { HeadMapper, type FaceInput } from './head';
+import { loadFaceTracker, type FaceTracker } from './face-tracker';
 import type { DesktopApi } from '../preload/preload';
 import type { InputAction, PerfMode, Settings, Telemetry } from '../shared/types';
 
@@ -26,6 +28,9 @@ let settings: Settings;
 let engine: GestureEngine;
 let mapper: DesktopMapper;
 let tracker: Tracker | null = null;
+let faceTracker: FaceTracker | null = null;
+let head: HeadMapper;
+const headMode = () => settings.control === 'head';
 let trackerHands = 0;
 let stream: MediaStream | null = null;
 let running = false;
@@ -244,14 +249,28 @@ function process(hands: HandInput[], t: number) {
   }
 }
 
-function telemetry() {
+/** Hands-free: the face drives the cursor (see head.ts). */
+let faceSeen = false;
+function processHead(face: FaceInput | null, t: number) {
+  lastHands = [];
+  if (face && !faceSeen && realCursor) { head.syncCursor(realCursor.x, realCursor.y); cur.x = cur.tx = realCursor.x; cur.y = cur.ty = realCursor.y; cur.vx = cur.vy = 0; }
+  faceSeen = !!face;
+  cur.visible = !!face;
+  const { actions, cues } = head.map(face, t, engine.o.aspect);
+  if (t - lastBeat > 400) { lastBeat = t; api.alive(); }
+  send(actions);
+  for (const c of cues) cue(c);
+  if (t - lastTelemetry > 45) { lastTelemetry = t; telemetry(face ? 1 : 0, face ? 'head' : 'none', face?.blend.jawOpen ?? 0); }
+}
+
+function telemetry(faceCount?: number, facePose?: string, jaw?: number) {
   const s = engine?.state as unknown as Record<string, unknown> | undefined;
-  const fingers = (s?.fingers as number[]) || [Number(s?.pinch || 0), 0, 0, 0];
+  const fingers = jaw !== undefined ? [jaw, 0, 0, 0] : (s?.fingers as number[]) || [Number(s?.pinch || 0), 0, 0, 0];
   api.telemetry({
     fps: Math.round(fps),
     delegate: tracker?.delegate || '',
-    hands: Number(s?.hands || 0),
-    pose: String(s?.pose || 'none'),
+    hands: faceCount ?? Number(s?.hands || 0),
+    pose: facePose ?? String(s?.pose || 'none'),
     gesture: performance.now() < gestureUntil ? gestureLabel : '',
     fingers,
     x: cur.x,
@@ -311,10 +330,16 @@ async function startCamera() {
   setStatus('loading', 'Waking up hand tracking…');
   try {
     const want = trackHands(settings);
-    if (!tracker || trackerHands !== want) {
+    const assetsBase = new URL('./mediapipe/', location.href).href;
+    if (headMode()) {
+      if (!faceTracker) {
+        const info = await api.info();
+        faceTracker = await loadFaceTracker(assetsBase, info.delegate || undefined);
+      }
+    } else if (!tracker || trackerHands !== want) {
       tracker?.close();
       const info = await api.info();
-      tracker = await loadTracker({ assetsBase: new URL('./mediapipe/', location.href).href, numHands: want, delegate: info.delegate || undefined });
+      tracker = await loadTracker({ assetsBase, numHands: want, delegate: info.delegate || undefined });
       trackerHands = want;
     }
     const s = await navigator.mediaDevices.getUserMedia({
@@ -391,13 +416,23 @@ function sampleLight(src: CanvasImageSource, t: number) {
 
 let lastTs = 0;
 function detect(src: HTMLVideoElement) {
-  if (!tracker) return;
+  const useHead = headMode();
+  if (useHead ? !faceTracker : !tracker) return;
   let t = performance.now();
   sampleLight(src as unknown as CanvasImageSource, t);
   if (t <= lastTs) t = lastTs + 0.01;
   lastTs = t;
+  if (useHead) {
+    let face: FaceInput | null = null;
+    try { face = faceTracker!.detect(src, t); } catch (e) { statusMsg = String(e); }
+    const dt = t - lastFrameT;
+    lastFrameT = t;
+    if (dt > 0 && dt < 1000) fps = fps ? fps * 0.9 + (1000 / dt) * 0.1 : 1000 / dt;
+    processHead(face, t);
+    return;
+  }
   let hands: HandInput[] = [];
-  try { hands = tracker.detect(src, t); } catch (e) { statusMsg = String(e); }
+  try { hands = tracker!.detect(src, t); } catch (e) { statusMsg = String(e); }
   const dt = t - lastFrameT;
   lastFrameT = t;
   if (dt > 0 && dt < 1000) fps = fps ? fps * 0.9 + (1000 / dt) * 0.1 : 1000 / dt;
@@ -412,6 +447,8 @@ function stopCamera(restarting = false) {
   stream = null;
   engine?.reset();
   send(mapper?.reset() || []);
+  head?.reset();
+  faceSeen = false;
   api.release();
   cur.visible = false;
   lastHands = [];
@@ -427,12 +464,15 @@ function applySettings(next: Settings, first = false) {
     engine = new GestureEngine({ ...defaultEngineOptions, ...(engineOptions(next, defaultEngineOptions as never) as object) });
     engine.screenAspect = screen.width / screen.height;
     mapper = new DesktopMapper(next);
+    head = new HeadMapper(next);
+    head.screenAspect = screen.width / screen.height;
     mapper.screenAspect = engine.screenAspect;
   } else {
     engine.setOptions(engineOptions(next, defaultEngineOptions as never) as never);
     mapper.s = next;
+    head.s = next;
   }
-  const camChanged = prev && (prev.cameraId !== next.cameraId || prev.performance !== next.performance || trackHands(prev) !== trackHands(next));
+  const camChanged = prev && (prev.cameraId !== next.cameraId || prev.performance !== next.performance || trackHands(prev) !== trackHands(next) || prev.control !== next.control);
   if (!first && prev && prev.enabled !== next.enabled) sounds.play(next.enabled ? 'toggle-on' : 'toggle-off');
   if (next.enabled && (!running || camChanged)) {
     if (running) stopCamera(true);
@@ -441,7 +481,7 @@ function applySettings(next: Settings, first = false) {
   else if (!next.enabled) setStatus('paused');
 }
 
-addEventListener('resize', () => { if (engine) engine.screenAspect = mapper.screenAspect = innerWidth / innerHeight; });
+addEventListener('resize', () => { if (engine) engine.screenAspect = mapper.screenAspect = head.screenAspect = innerWidth / innerHeight; });
 
 api.onSettings((s) => applySettings(s));
 api.getSettings().then((s) => applySettings(s, true));
