@@ -24,10 +24,15 @@ test('demo: showreel hand grabs a panel and swipes to the next scene', async () 
 test('demo: Record clip produces a branded video file', async () => {
   const { browser, page } = await camPage('showreel');
   try {
+    await page.addInitScript(HOOKS);
     await page.goto('/?autostart&delegate=CPU&perf=balanced&record=canvas');
     await page.waitForFunction(() => (window as any).HoloHand?.getState().status === 'running', null, { timeout: 90_000 });
+    // A canvas capture stream only emits frames when the canvas repaints. On a slow runner the first frames can come
+    // late, and a 2.5 s clip then holds no data at all (size 0). Wait until the hand is tracked so the stage is
+    // repainting, and record a little longer.
+    await page.waitForFunction(() => (window as any).__events.some((e: any) => e.type === 'handfound'), null, { timeout: 90_000 });
     await page.click('#record');
-    await page.waitForTimeout(2500);
+    await page.waitForTimeout(4000);
     const dl = page.waitForEvent('download');
     await page.click('#record');
     const d = await dl;

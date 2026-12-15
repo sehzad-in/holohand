@@ -9,7 +9,7 @@ All notable changes to this project are documented here. The format follows [Kee
 - **Practice targets**: click 8 targets with your hand, get a score and one setting to change.
 - **"Too dark" hint** when the camera picture is too dim for reliable tracking.
 - **Modes in the tray menu**, and arrow keys move between modes in the panel.
-- Fixes: a curled ring finger no longer slows the cursor; a tap always clicks where the pinch began; dwell never clicks again right after a pinch click; no cursor lead while the hand is calm or frozen; no freeze during fast sweeps.
+- Fixes: a curled ring finger no longer slows the cursor; a tap always clicks where the pinch began; dwell never clicks again right after a pinch click; no cursor lead while the hand is calm or frozen; no freeze during fast sweeps; on slow cameras (5 fps), a pinch that turns into a fist is never a click or a drag, and the fist guard stretches with the frame time.
 - CI cancels superseded runs; desktop unit tests no longer need the library built first.
 
 ### Desktop 0.5.0: steadiness, accuracy and modes
