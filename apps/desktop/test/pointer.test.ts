@@ -341,3 +341,21 @@ describe('no sluggishness from the click aids', () => {
     expect(froze).toBe(false);
   });
 });
+
+describe('press point', () => {
+  it('a tap clicks where the cursor stood when the pinch began, even if the hand drifted during the pinch', () => {
+    const m = new DesktopMapper(mergeSettings(DEFAULT_SETTINGS, { restGuard: false, pointer: 'direct' }));
+    let last = { x: 0, y: 0 }, clickAt: { x: number; y: number } | null = null;
+    const run = (events: EngineEvent[], t: number, closure = 0.1) => {
+      for (const a of m.map(events, t, palm(t), false, closure, 0.85).actions) { if (a.t === 'move') last = a; if (a.t === 'click') clickAt = last; }
+    };
+    run([ev('handfound', { x: 0.4, y: 0.4 })], 0);
+    for (let t = 33; t < 330; t += 33) run([ev('move', { x: 0.4, y: 0.4 })], t);
+    const before = { ...last };
+    run([ev('pinchstart', { x: 0.4, y: 0.4 }), ev('move', { x: 0.4, y: 0.42 })], 363, 0.9);
+    for (let t = 396; t < 560; t += 33) run([ev('move', { x: 0.4, y: 0.45 })], t, 0.9);
+    run([ev('pinchend'), ev('pinch', { x: 0.4, y: 0.45 }), ev('move', { x: 0.4, y: 0.45 })], 600, 0.2);
+    expect(clickAt).not.toBeNull();
+    expect(Math.hypot(clickAt!.x - before.x, clickAt!.y - before.y)).toBeLessThan(0.005);
+  });
+});

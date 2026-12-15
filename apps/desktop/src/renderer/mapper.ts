@@ -181,6 +181,7 @@ export class DesktopMapper {
       if (at) { clickAt('left', at); cues.push('click'); }
     } else this.dwell.reset();
 
+    let endPress = false;
     for (const e of events) {
       const finger = e.finger || 'index';
       switch (e.type) {
@@ -256,7 +257,8 @@ export class DesktopMapper {
             }
           }
           if (finger === 'index' || e.type === 'dragend') this.endDrag(actions);
-          if (e.type === 'pinchend') { this.pinchHeld = false; this.press = null; }
+          // Keep the press point until the frame ends: the engine reports the tap ('pinch') right after 'pinchend'.
+          if (e.type === 'pinchend') { this.pinchHeld = false; endPress = true; }
           break;
         case 'zoomstart':
           this.zoomAcc = 0;
@@ -267,6 +269,7 @@ export class DesktopMapper {
           break;
       }
     }
+    if (endPress) this.press = null;
     return { actions, cues };
   }
 
