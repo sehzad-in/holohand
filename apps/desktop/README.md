@@ -34,10 +34,15 @@ One click sets HoloHand up for a situation; every setting stays editable afterwa
 | Hands busy (cooking, workshop) | Less reach, forgiving pinches, fist to scroll, flick up / down to turn the page. |
 | Couch and media | Most reach, flicks for next / previous track, volume and pause. |
 | Steady help (shaky or tired hands) | Click by holding still, maximum steadiness, gentler pinches, flicks off. |
+| Hands-free (head) | Your head drives the cursor: turn to move, hold still to click (or open your mouth, if you switch that on). For when hands are busy, tired or not an option. |
+
+## Practice
+
+**Practice: click 8 targets with your hand** in the panel gives you a score (hits, misses, seconds per target) and suggests the one setting most likely to help.
 
 ## Settings
 
-Cursor style (mouse-like or direct), ignore resting hands, click by holding still, sensitivity (how far your hand travels to cross the screen), steadiness, how closed a pinch must be to click, scroll speed and direction, each gesture on/off, tilt to aim, a shortcut for each flick direction, click sounds and volume, the glow around the cursor, camera, tracking mode, left/right/either hand (the other hand is then ignored completely), which screen, start with Windows. The panel shows a live closure meter for index, middle and pinky with the click line drawn on it, so you can see exactly why a pinch did or didn't fire.
+Control with (hand or head), cursor style (mouse-like or direct), ignore resting hands, click by holding still, sensitivity (how far your hand travels to cross the screen), steadiness, how closed a pinch must be to click, scroll speed and direction, each gesture on/off, tilt to aim, a shortcut for each flick direction, click sounds and volume, the glow around the cursor, camera, tracking mode, left/right/either hand (the other hand is then ignored completely), which screen, start with Windows. The panel shows a live closure meter for index, middle and pinky with the click line drawn on it, so you can see exactly why a pinch did or didn't fire.
 
 ## How it works
 
