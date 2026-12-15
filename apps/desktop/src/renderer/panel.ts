@@ -291,6 +291,9 @@ api.onTelemetry((t) => {
   const st = $('#status');
   st.dataset.state = t.status;
   st.querySelector('span')!.textContent = t.status === 'running' ? (t.hands ? 'Hand found' : 'Show your hand') : STATUS[t.status];
+  // Hysteresis so the hint doesn't blink at the threshold.
+  const dark = $('#dark');
+  if (t.light !== undefined) dark.hidden = t.status !== 'running' ? true : dark.hidden ? t.light > 0.16 : t.light > 0.22;
   $('#fps').textContent = t.status === 'running' ? `${t.fps} fps · ${t.delegate || '…'}` : STATUS[t.status];
   const msg = $('#cam-msg');
   const showMsg = t.status !== 'running' && t.status !== 'paused' && !!t.message;

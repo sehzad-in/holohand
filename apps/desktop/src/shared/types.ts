@@ -130,5 +130,7 @@ export interface Telemetry {
   y: number;
   landmarks: { x: number; y: number }[][];
   status: 'loading' | 'running' | 'paused' | 'nocamera' | 'denied' | 'error';
+  /** Picture brightness 0..1 (sampled every 2 s), for a "too dark" hint. */
+  light?: number;
   message?: string;
 }

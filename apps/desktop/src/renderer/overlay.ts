@@ -257,6 +257,7 @@ function telemetry() {
     landmarks: lastHands.map((h) => h.landmarks.map((p) => ({ x: p.x, y: p.y }))),
     status,
     message: statusMsg,
+    light,
   });
 }
 
@@ -369,10 +370,28 @@ async function loop(gen: number, track: MediaStreamTrack) {
   v.requestVideoFrameCallback(step);
 }
 
+// Picture brightness, sampled on a tiny canvas every 2 s: hand tracking fails quietly in the dark, so say so.
+const lumaCanvas = new OffscreenCanvas(16, 12);
+const lumaCtx = lumaCanvas.getContext('2d', { willReadFrequently: true });
+let light: number | undefined;
+let lastLuma = 0;
+function sampleLight(src: CanvasImageSource, t: number) {
+  if (!lumaCtx || t - lastLuma < 2000) return;
+  lastLuma = t;
+  try {
+    lumaCtx.drawImage(src, 0, 0, 16, 12);
+    const d = lumaCtx.getImageData(0, 0, 16, 12).data;
+    let sum = 0;
+    for (let i = 0; i < d.length; i += 4) sum += d[i] * 0.299 + d[i + 1] * 0.587 + d[i + 2] * 0.114;
+    light = sum / (d.length / 4) / 255;
+  } catch { /* frame not drawable */ }
+}
+
 let lastTs = 0;
 function detect(src: HTMLVideoElement) {
   if (!tracker) return;
   let t = performance.now();
+  sampleLight(src as unknown as CanvasImageSource, t);
   if (t <= lastTs) t = lastTs + 0.01;
   lastTs = t;
   let hands: HandInput[] = [];
