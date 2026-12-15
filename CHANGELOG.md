@@ -4,6 +4,14 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+### Desktop 0.6.0: hands-free, practice, and fixes
+- **Hands-free head control** ("Control with: My head", or the Hands-free mode): turn your head to move the cursor; quick turns go far, slow turns back barely move it. Hold still to click, or switch on "Open your mouth to click". Runs on-device with MediaPipe's face model, bundled with the app. Close both eyes for 1.5 s to pause (no moves, no clicks) and again to resume, so reading or talking never triggers a dwell click.
+- **Practice targets**: click 8 targets with your hand, get a score and one setting to change.
+- **"Too dark" hint** when the camera picture is too dim for reliable tracking.
+- **Modes in the tray menu**, and arrow keys move between modes in the panel.
+- Fixes: a curled ring finger no longer slows the cursor; a tap always clicks where the pinch began; dwell never clicks again right after a pinch click; no cursor lead while the hand is calm or frozen; no freeze during fast sweeps; on slow cameras (5 fps), a pinch that turns into a fist is never a click or a drag, and the fist guard stretches with the frame time.
+- CI cancels superseded runs; desktop unit tests no longer need the library built first.
+
 ### Desktop 0.5.0: steadiness, accuracy and modes
 - **Mouse-like cursor (new default).** Pointer acceleration: slow hand = precise, fast hand = far. No fixed hand zone, so no reaching; lower and raise the hand to reposition. The old behaviour is still there as Cursor style: Direct.
 - **Clicks land where you aimed.** The cursor freezes the moment the fingers start closing fast, slows to 40% as they near the click threshold, and the click lands where the cursor was before the closing began.

@@ -41,6 +41,8 @@ export interface PointerTuning {
   steadyR: number;
   /** Screen width / height. */
   aspect: number;
+  /** Precise-mode acceleration override: gain at slow and at fast speed (default 0.5 and 1.7). */
+  accel?: { slow: number; fast: number };
 }
 
 const clamp = (v: number, a: number, b: number) => (v < a ? a : v > b ? b : v);
@@ -109,7 +111,8 @@ export class Pointer {
     if (f.hold || this.frozen) k = 0;
 
     if (tune.mode === 'precise') {
-      const g = tune.gain * (G_SLOW + (G_FAST - G_SLOW) * smoothstep(V_SLOW, V_FAST, this.speed));
+      const gs = tune.accel?.slow ?? G_SLOW, gf = tune.accel?.fast ?? G_FAST;
+      const g = tune.gain * (gs + (gf - gs) * smoothstep(V_SLOW, V_FAST, this.speed));
       this.pos = { x: clamp(this.pos.x + dX * g * k, 0, 1), y: clamp(this.pos.y + dY * g * k, 0, 1) };
     } else {
       this.off.x += (k - 1) * dX;
@@ -180,7 +183,7 @@ export class Pointer {
  * nearly edge-on (|nz| < 0.3).
  */
 export const REST_NZ = 0.35;
-export const REST_LOW_Y = 0.9;
+export const REST_LOW_Y = 0.92;
 const REST_IN_MS = 160, REST_OUT_MS = 220, ARM_MS = 250;
 
 export class RestGuard {

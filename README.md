@@ -43,6 +43,8 @@ No website of your own? Drag the bookmarklet from the [Try page](https://sehzad-
 
 Want your hand to drive every app, not just one web page? [HoloHand for desktop](apps/desktop) is a tray app for Windows that moves the real cursor and clicks, right-clicks, drags, scrolls, zooms and flicks anywhere, using the same on-device gesture engine. Index + thumb clicks, middle + thumb right-clicks, pinky + thumb zooms, a fist scrolls.
 
+The cursor moves like a mouse (slow is precise, fast goes far, lift your hand to reposition), freezes the instant a pinch starts so clicks land where you aimed, and ignores a hand that is typing or resting. One-click setups cover presenting, cooking and workshop use, the couch, and shaky or tired hands (click by holding still). [How the steadiness works](docs/STEADINESS.md).
+
 One difference on purpose: on the desktop a **fist** scrolls and an open hand does nothing, because a relaxed open hand in front of your screen should never act. On a web page the open palm scrolls, as in the table below.
 
 ## Gestures

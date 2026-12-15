@@ -5,7 +5,7 @@ import { MODES, applyMode } from '../src/shared/modes';
 import { PeakCounter, calibrate } from '../src/shared/calibrate';
 import { SHORTCUT_BY_ID } from '../src/shared/shortcuts';
 import { Dwell, Pointer, RestGuard, type PointerFrame, type PointerTuning } from '../src/renderer/pointer';
-import { DesktopMapper, engineOptions, type EngineEvent } from '../src/renderer/mapper';
+import { DesktopMapper, engineOptions, pinchClosure, type EngineEvent } from '../src/renderer/mapper';
 import { palmSample, type HandSample } from '../src/renderer/hand-gestures';
 import { DEFAULT_SETTINGS, mergeSettings, type InputAction, type PointerMode, type Settings } from '../src/shared/types';
 
@@ -177,18 +177,19 @@ describe('double-click', () => {
 });
 
 /** Replays a recorded MediaPipe landmark fixture through the real engine and mapper. */
-function replay(name: string, patch: Partial<Settings>) {
+function replay(name: string, patch: Partial<Settings>, every = 1, offset = 0) {
   const fx = JSON.parse(fs.readFileSync(new URL(`../../../packages/holohand/test/fixtures/${name}.json`, import.meta.url), 'utf8'));
   const s = mergeSettings(DEFAULT_SETTINGS, patch);
   const engine = new GestureEngine({ ...defaultEngineOptions, ...(engineOptions(s, defaultEngineOptions as never) as object), aspect: fx.aspect });
   const m = new DesktopMapper(s);
   const acts: (InputAction & { at: number })[] = [];
-  for (const f of fx.frames) {
+  for (const [i, f] of (fx.frames as { t: number; hands: { landmarks: never }[] }[]).entries()) {
+    if (i % every !== offset) continue;
     const t = 1000 + f.t;
     const events = engine.update(f.hands, t) as unknown as EngineEvent[];
     const st = engine.state as unknown as { fingers: number[]; threshold: number };
     const p = f.hands.length ? palmSample(f.hands[0].landmarks, t, fx.aspect) : null;
-    for (const a of m.map(events, t, p, engine.state.pose === 'fist', Math.max(...st.fingers), st.threshold).actions) acts.push({ ...a, at: t });
+    for (const a of m.map(events, t, p, engine.state.pose === 'fist', pinchClosure(st.fingers, s.gestures), st.threshold).actions) acts.push({ ...a, at: t });
   }
   return acts;
 }
@@ -220,6 +221,23 @@ describe('recorded gestures through engine + mapper', () => {
       const downs = a.filter((x) => x.t === 'down').length, ups = a.filter((x) => x.t === 'up').length;
       expect(downs).toBe(ups);
       expect(a.filter((x) => x.t === 'click' && (x as { b: string }).b === 'right').length).toBeLessThanOrEqual(1);
+    });
+  }
+});
+
+describe('recorded gestures on slow cameras (every 2nd to 4th frame, every phase)', () => {
+  for (const every of [2, 3, 4]) for (let off = 0; off < every; off++) {
+    it(`1/${every} rate, phase ${off}: a tap clicks once, a fist never clicks, a right click is never a left click, buttons always released`, () => {
+      const fist = replay('fist', { pointer: 'precise' }, every, off);
+      expect(fist.filter((x) => x.t === 'click' || x.t === 'down')).toEqual([]);
+      const right = replay('right-click', { pointer: 'precise' }, every, off);
+      expect(right.filter((x) => x.t === 'click' && (x as { b: string }).b === 'left')).toEqual([]);
+      const pc = replay('pinch-click', { pointer: 'precise' }, every, off).filter((x) => x.t === 'click');
+      expect(pc.length).toBe(1); // the recording is ~14 fps, so 1/4 rate is a 3.5 fps camera: the tap still lands once
+      for (const name of ['showreel', 'pinch-drag', 'pinch-click']) {
+        const a = replay(name, { pointer: 'precise' }, every, off);
+        expect(a.filter((x) => x.t === 'down').length).toBe(a.filter((x) => x.t === 'up').length);
+      }
     });
   }
 });
@@ -339,5 +357,31 @@ describe('no sluggishness from the click aids', () => {
       if (i > 3) froze ||= p.frozen;
     }
     expect(froze).toBe(false);
+  });
+});
+
+describe('press point', () => {
+  it('a tap clicks where the cursor stood when the pinch began, even if the hand drifted during the pinch', () => {
+    const m = new DesktopMapper(mergeSettings(DEFAULT_SETTINGS, { restGuard: false, pointer: 'direct' }));
+    let last = { x: 0, y: 0 }, clickAt: { x: number; y: number } | null = null;
+    const run = (events: EngineEvent[], t: number, closure = 0.1) => {
+      for (const a of m.map(events, t, palm(t), false, closure, 0.85).actions) { if (a.t === 'move') last = a; if (a.t === 'click') clickAt = last; }
+    };
+    run([ev('handfound', { x: 0.4, y: 0.4 })], 0);
+    for (let t = 33; t < 330; t += 33) run([ev('move', { x: 0.4, y: 0.4 })], t);
+    const before = { ...last };
+    run([ev('pinchstart', { x: 0.4, y: 0.4 }), ev('move', { x: 0.4, y: 0.42 })], 363, 0.9);
+    for (let t = 396; t < 560; t += 33) run([ev('move', { x: 0.4, y: 0.45 })], t, 0.9);
+    run([ev('pinchend'), ev('pinch', { x: 0.4, y: 0.45 }), ev('move', { x: 0.4, y: 0.45 })], 600, 0.2);
+    expect(clickAt).not.toBeNull();
+    expect(Math.hypot(clickAt!.x - before.x, clickAt!.y - before.y)).toBeLessThan(0.005);
+  });
+});
+
+describe('pinch closure', () => {
+  it('ignores the ring finger and fingers whose gesture is off', () => {
+    const g = DEFAULT_SETTINGS.gestures;
+    expect(pinchClosure([0.2, 0.3, 0.9, 0.1], g)).toBe(0.3);
+    expect(pinchClosure([0.2, 0.8, 0.1, 0.1], { ...g, rightClick: false })).toBe(0.2);
   });
 });

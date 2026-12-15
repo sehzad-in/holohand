@@ -27,6 +27,10 @@ export interface Settings {
   flicks: Record<FlickDir, string>;
   /** Typed combos ("ctrl+shift+t") for directions set to 'custom'. */
   flickCustom: Partial<Record<FlickDir, string>>;
+  /** What drives the cursor: a hand, or the head (hands-free). */
+  control: 'hand' | 'head';
+  /** Head control: open your mouth briefly to click. */
+  mouthClick: boolean;
   /** How the hand drives the cursor. */
   pointer: PointerMode;
   /** A hand that isn't facing the camera (typing, resting, reaching for a mug) never clicks, scrolls or flicks. */
@@ -65,6 +69,8 @@ export const DEFAULT_SETTINGS: Settings = {
   gestures: { leftClick: true, drag: true, rightClick: true, scroll: true, zoom: true, swipe: true },
   flicks: { left: 'arrow-left', right: 'arrow-right', up: 'arrow-up', down: 'arrow-down' },
   flickCustom: {},
+  control: 'hand',
+  mouthClick: false,
   pointer: 'precise',
   restGuard: true,
   dwellMs: 0,
@@ -130,5 +136,7 @@ export interface Telemetry {
   y: number;
   landmarks: { x: number; y: number }[][];
   status: 'loading' | 'running' | 'paused' | 'nocamera' | 'denied' | 'error';
+  /** Picture brightness 0..1 (sampled every 2 s), for a "too dark" hint. */
+  light?: number;
   message?: string;
 }

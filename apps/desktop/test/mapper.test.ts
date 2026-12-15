@@ -16,6 +16,26 @@ describe('DesktopMapper', () => {
     expect(out.cues).toContain('click');
   });
 
+  it('at 5 fps, a pinch that touched a fist never clicks, however long it is held after', () => {
+    const m = new DesktopMapper(S);
+    // Fingers sweep past the thumb while closing into a fist, the fist shows for one frame, then the hand opens slowly.
+    const a: { t: string }[] = [];
+    a.push(...m.map([ev('pinchstart', { finger: 'index' }), ev('dragstart', { finger: 'index' })], 1000).actions);
+    a.push(...m.map([], 1200, null, true).actions);
+    for (let t = 1400; t < 2400; t += 200) a.push(...m.map([ev('move')], t).actions);
+    a.push(...m.map([ev('pinchend', { finger: 'index' }), ev('dragend', { finger: 'index' }), ev('pinch', { finger: 'index' })], 2400).actions);
+    expect(a.filter((x) => x.t === 'click' || x.t === 'down')).toEqual([]);
+  });
+
+  it('at 5 fps, a clean tap well after a fist still clicks', () => {
+    const m = new DesktopMapper(S);
+    m.map([], 1000, null, true);
+    for (let t = 1200; t < 3000; t += 200) m.map([], t);
+    m.map([ev('pinchstart', { finger: 'index' })], 3000);
+    const a = m.map([ev('pinchend', { finger: 'index' }), ev('pinch', { finger: 'index' })], 3200).actions;
+    expect(a).toContainEqual({ t: 'click', b: 'left' });
+  });
+
   it('works with the current engine (no finger field) as index', () => {
     const m = new DesktopMapper(S);
     expect(m.map([ev('pinch')], 0).actions).toContainEqual({ t: 'click', b: 'left' });

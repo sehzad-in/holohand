@@ -147,3 +147,4 @@ input.custom:focus { outline: 1px solid #8ff5e1; }
 .practice-result p { color: #c9c2da; }
 .practice-result .calib-actions { justify-content: center; }
 @media (prefers-reduced-motion: reduce) { .target, .practice { transition: none; animation: none; } }
+.chip.warn { color: var(--peach); }

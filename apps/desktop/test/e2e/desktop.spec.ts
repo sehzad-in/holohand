@@ -99,3 +99,9 @@ test('flick → swipe key, and pausing sends nothing', async () => {
   const off = await run('pinch-click', 5000, { enabled: false });
   expect(off.actions).toEqual([]);
 });
+
+test('hands-free head mode loads the face tracker and, with no face in view, sends nothing', async () => {
+  const { actions, state } = await run('pinch-click', 6000, { control: 'head', dwellMs: 1000 });
+  expect((state as unknown as { status: string }).status).toBe('running');
+  expect(actions.filter((a) => a.t === 'click')).toEqual([]);
+});

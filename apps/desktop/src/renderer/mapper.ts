@@ -76,7 +76,16 @@ export class DesktopMapper {
   private mode: string | null = null;
   /** Screen width / height, so the steadiness circle is round. */
   screenAspect = 16 / 9;
-  private get nearFist() { return this.pinchStartT - this.lastFistT < FIST_GUARD_MS; }
+  private get nearFist() { return this.pinchStartT - this.lastFistT < this.fistGuard; }
+  /**
+   * Fist guard in ms, stretched on slow cameras: at 5 fps three frames already take 600 ms, so a fixed 450 ms guard
+   * could expire between two frames of one fist opening, and the fingertips sweeping past the thumb then read as a tap.
+   */
+  private get fistGuard() { return Math.max(FIST_GUARD_MS, this.frameDt * 3); }
+  private frameDt = 33;
+  private lastFrameT = -1;
+  /** The current pinch touched a fist (began near one, or a fist or curled hand appeared while it was held). */
+  private pinchTainted = false;
 
   constructor(public s: Settings) {}
 
@@ -116,6 +125,8 @@ export class DesktopMapper {
     const resting = this.s.restGuard !== false && !!hand && this.rest.update(now, hand.nz, hand.y);
     const armed = this.s.restGuard === false || this.rest.armed(now);
 
+    if (this.lastFrameT >= 0) { const dt = Math.min(500, Math.max(5, now - this.lastFrameT)); this.frameDt += (dt - this.frameDt) * 0.2; }
+    this.lastFrameT = now;
     if (fistPose) this.lastFistT = now;
     // --- Fist scroll (before cursor moves, so a starting fist parks the cursor this very frame).
     const wasFist = this.fist.active;
@@ -123,6 +134,10 @@ export class DesktopMapper {
     // Once scrolling, a curled hand (no straight finger) keeps the grab even if the engine's pose flickers for a frame.
     const curled = !!hand && hand.straight === 0;
     if (curled && this.fist.active) this.lastFistT = now;
+    if (this.fist.active) this.lastFistT = now;
+    if (this.pinchHeld && (fistPose || this.fist.active)) this.pinchTainted = true;
+    // A pinch that turned into a fist was the hand closing, not a press: it never becomes a click or a drag.
+    if (this.pinchTainted && this.pending) this.pending = null;
     const holding = g.scroll && !this.dragging && !this.pending && (this.fist.active ? fistPose || curled : fistPose && armed);
     this.fistDebounce = holding ? this.fistDebounce + 1 : 0;
     const w = this.fist.update(hand, this.fistDebounce >= 2 || (this.fist.active && holding), { base: this.scrollBase, natural: this.s.naturalScroll });
@@ -181,6 +196,7 @@ export class DesktopMapper {
       if (at) { clickAt('left', at); cues.push('click'); }
     } else this.dwell.reset();
 
+    let endPress = false;
     for (const e of events) {
       const finger = e.finger || 'index';
       switch (e.type) {
@@ -219,19 +235,20 @@ export class DesktopMapper {
           this.pinchHeld = true;
           this.press = this.pointer.pressPoint(now);
           if (curled && finger !== 'index') this.lastFistT = now;
+          this.pinchTainted = this.nearFist || fistPose || this.fist.active;
           if (this.nearFist || !armed) break;
           cues.push(finger === 'index' ? 'press' : finger === 'middle' ? 'press-right' : 'press-zoom');
           break;
         case 'pinch':
           // A tap (pinch + release without moving). Click where the pinch began.
-          if (finger === 'index' && g.leftClick && armed && !this.nearFist && now - this.lastFistT > FIST_GUARD_MS) {
+          if (finger === 'index' && g.leftClick && armed && !this.nearFist && now - this.lastFistT > this.fistGuard && !this.pinchTainted) {
             clickAt('left', pressAt());
             cues.push('click');
           }
           break;
         case 'rightclick':
           // A real right click keeps the index up; a hand with every finger curled is a fist on its way open or shut.
-          if (g.rightClick && armed && !this.nearFist && now - this.lastFistT > FIST_GUARD_MS && !curled && !this.fist.active) {
+          if (g.rightClick && armed && !this.nearFist && now - this.lastFistT > this.fistGuard && !this.pinchTainted && !curled && !this.fist.active) {
             clickAt('right', pressAt());
             cues.push('right-click');
           }
@@ -250,13 +267,14 @@ export class DesktopMapper {
             const p = this.pending;
             this.pending = null;
             // Closing into a fist passes through a pinch: that release is never a click.
-            if (g.leftClick && !fistPose && now - this.lastFistT > FIST_GUARD_MS) {
+            if (g.leftClick && !fistPose && now - this.lastFistT > this.fistGuard && !this.pinchTainted) {
               clickAt('left', p.at);
               cues.push('click');
             }
           }
           if (finger === 'index' || e.type === 'dragend') this.endDrag(actions);
-          if (e.type === 'pinchend') { this.pinchHeld = false; this.press = null; }
+          // Keep the press point until the frame ends: the engine reports the tap ('pinch') right after 'pinchend'.
+          if (e.type === 'pinchend') { this.pinchHeld = false; endPress = true; }
           break;
         case 'zoomstart':
           this.zoomAcc = 0;
@@ -267,6 +285,7 @@ export class DesktopMapper {
           break;
       }
     }
+    if (endPress) this.press = null;
     return { actions, cues };
   }
 
@@ -369,4 +388,9 @@ export function engineOptions(s: Settings, supported: Record<string, unknown>): 
     o.pinchExit = enter + 0.15;
   }
   return o;
+}
+
+/** Closure of the fingers that can click (index, middle, pinky), as far as their gestures are on. */
+export function pinchClosure(f: number[], g: Settings['gestures']): number {
+  return Math.max(g.leftClick || g.drag ? f[0] || 0 : 0, g.rightClick ? f[1] || 0 : 0, g.zoom ? f[3] || 0 : 0);
 }
