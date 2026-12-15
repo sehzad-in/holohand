@@ -177,8 +177,8 @@ function animate(now: number) {
   const dt = Math.min(64, now - lastAnim);
   lastAnim = now;
   if (settings?.enabled && cur.visible) {
-    // ~45 ms time constant: a smooth glide that hides the camera's 30 fps stepping.
-    const k = 1 - Math.exp(-dt / 45);
+    // ~30 ms time constant: hides the camera's 30 fps stepping. The pointer is already filtered, so more here is only lag.
+    const k = 1 - Math.exp(-dt / 30);
     // Lead the target by up to 40 ms along its velocity (not while pinching, so clicks land where aimed).
     const st = engine?.state as unknown as { pinching?: boolean; scrolling?: boolean } | undefined;
     // Never while the pointer is frozen for a click, damped near a pinch, or the hand is nearly still: lead there only adds wobble.

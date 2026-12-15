@@ -53,6 +53,10 @@ export const FREEZE_MS = 320;
 /** Closure band below the threshold where the cursor slows down. */
 const DAMP_BAND = 0.3;
 const DAMP_MIN = 0.4;
+/** Closure speed (fraction / s) above which the fingers count as closing, for damping. */
+const DAMP_RATE = 0.3;
+/** Hand speed (screen heights / s) above which no pinch-onset freeze starts. */
+const FAST_SWEEP = 1.5;
 /** Precise mode acceleration: gain at slow and at fast hand speed (screen heights per second of target motion). */
 const G_SLOW = 0.5, G_FAST = 1.7, V_SLOW = 0.15, V_FAST = 1.1;
 /** Direct mode: how fast the cursor catches back up with the hand after a hold or damping. */
@@ -90,16 +94,18 @@ export class Pointer {
     }
 
     // --- Pinch onset: fingers closing fast toward the threshold. Freeze, and remember where the cursor was.
-    if (!f.dragging && f.closure >= 0.3 && f.closure < f.thr + 0.1 && this.closeRate > ONSET_RATE && this.onset < 0) {
+    // Not during a fast sweep: landmarks blur then, and a sweeping hand isn't about to click.
+    if (!f.dragging && f.closure >= 0.3 && f.closure < f.thr + 0.1 && this.closeRate > ONSET_RATE && this.speed < FAST_SWEEP && this.onset < 0) {
       this.onset = f.t;
       this.onsetPos = this.pointAt(f.t - 2 * dt); // a frame or two back: the closing started before we saw the speed
     }
-    if (this.onset >= 0 && (f.t - this.onset > FREEZE_MS || f.closure < 0.22 || f.dragging)) { this.onset = -1; }
+    if (this.onset >= 0 && (f.t - this.onset > FREEZE_MS || f.closure < 0.22 || f.dragging || this.speed > FAST_SWEEP)) { this.onset = -1; }
     this.frozen = this.onset >= 0;
 
     // --- How much of this frame's hand motion reaches the cursor.
     let k = 1;
-    if (!f.dragging) k = 1 - (1 - DAMP_MIN) * smoothstep(f.thr - DAMP_BAND, f.thr - 0.12, f.closure);
+    // Only while the fingers are actually closing: a hand that simply rests half-curled must not feel sluggish.
+    if (!f.dragging && this.closeRate > DAMP_RATE) k = 1 - (1 - DAMP_MIN) * smoothstep(f.thr - DAMP_BAND, f.thr - 0.12, f.closure);
     if (f.hold || this.frozen) k = 0;
 
     if (tune.mode === 'precise') {

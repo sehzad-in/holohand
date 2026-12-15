@@ -320,3 +320,24 @@ describe('dwell after a pinch click', () => {
     expect(n).toBe(1);
   });
 });
+
+describe('no sluggishness from the click aids', () => {
+  it('a hand resting half-curled (closure 0.65, not changing) moves the cursor at full speed', () => {
+    const run = (closure: number) => {
+      const p = new Pointer();
+      for (let i = 0; i < 10; i++) p.update(frame(i * 33, 0.3, 0.5, { closure }), tune('direct'));
+      for (let i = 1; i <= 10; i++) p.update(frame(330 + i * 33, 0.3 + i * 0.02, 0.5, { closure }), tune('direct'));
+      return p.out.x;
+    };
+    expect(run(0.65)).toBeCloseTo(run(0.1), 3);
+  });
+  it('a fast sweep with a noisy closure never freezes', () => {
+    const p = new Pointer();
+    let froze = false;
+    for (let i = 0; i < 20; i++) {
+      p.update(frame(i * 33, 0.1 + i * 0.04, 0.5, { closure: 0.3 + (i % 2) * 0.25 }), tune('direct'));
+      if (i > 3) froze ||= p.frozen;
+    }
+    expect(froze).toBe(false);
+  });
+});
