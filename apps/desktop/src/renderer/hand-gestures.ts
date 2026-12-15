@@ -26,6 +26,8 @@ export interface HandSample {
   /** Palm facing direction (unit normal, pointing at the camera), image x / y components. */
   nx?: number;
   ny?: number;
+  /** How squarely the palm faces the camera: 1 = facing it, 0 = edge-on. */
+  nz?: number;
 }
 
 export interface ScrollTuning {
@@ -267,5 +269,5 @@ export function palmSample(lm: { x: number; y: number; z?: number }[], t: number
   let cx = uy * vz - uz * vy, cy = uz * vx - ux * vz, cz = ux * vy - uy * vx;
   const n = Math.hypot(cx, cy, cz) || 1;
   if (cz > 0) { cx = -cx; cy = -cy; cz = -cz; } // the side facing the camera, whichever hand it is
-  return { t, x: x / 5, y: y / 5, size: Math.max(1e-3, dist(lm[W], lm[9])), aspect, straight, nx: cx / n, ny: cy / n };
+  return { t, x: x / 5, y: y / 5, size: Math.max(1e-3, dist(lm[W], lm[9])), aspect, straight, nx: cx / n, ny: cy / n, nz: -cz / n };
 }

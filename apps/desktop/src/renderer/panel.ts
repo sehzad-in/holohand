@@ -4,6 +4,8 @@ import './panel.css';
 import type { DesktopApi } from '../preload/preload';
 import type { FlickDir, Settings, Telemetry } from '../shared/types';
 import { FLICK_PRESETS, SHORTCUTS, comboLabel, flickCombo } from '../shared/shortcuts';
+import { MODES, applyMode } from '../shared/modes';
+import { PeakCounter, calibrate, type CalibResult } from '../shared/calibrate';
 
 declare global { interface Window { holohand: DesktopApi } }
 const api = window.holohand;
@@ -57,12 +59,20 @@ for (const el of document.querySelectorAll<HTMLElement>('[data-k]')) {
   } else if (el instanceof HTMLInputElement) {
     el.addEventListener('input', () => { paintRange(el); set(k, Number(el.value)); });
   } else if (el instanceof HTMLSelectElement) {
-    el.addEventListener('change', () => set(k, k === 'displayId' ? Number(el.value) : el.value));
+    el.addEventListener('change', () => set(k, k === 'displayId' || el.dataset.num ? Number(el.value) : el.value));
   } else if (el.classList.contains('switch')) {
     el.addEventListener('click', (e) => { e.preventDefault(); set(k, !get(k)); });
   }
 }
 $('#enabled').addEventListener('click', () => set('enabled', !settings.enabled));
+
+// "Set up for…" modes: one click, then every setting stays editable.
+$('#modes').innerHTML = Object.entries(MODES).map(([id, m]) => `<button type="button" class="mode" role="radio" data-mode="${id}">${esc(m.label)}</button>`).join('');
+$('#modes').addEventListener('click', async (e) => {
+  const b = (e.target as HTMLElement).closest<HTMLElement>('[data-mode]');
+  const patch = b && applyMode(b.dataset.mode!);
+  if (patch) { settings = await api.setSettings(patch); render(); }
+});
 
 function render() {
   for (const el of document.querySelectorAll<HTMLElement>('[data-k]')) {
@@ -79,6 +89,11 @@ function render() {
   $('#power-sub').textContent = settings.enabled
     ? 'Your hand moves the cursor everywhere: any app, any site.'
     : 'Paused. Your mouse and keyboard work as usual.';
+  for (const b of document.querySelectorAll<HTMLElement>('[data-mode]')) b.setAttribute('aria-checked', String(b.dataset.mode === settings.mode));
+  $('#mode-blurb').textContent = MODES[settings.mode]?.blurb || '';
+  $('#pointer-help').textContent = settings.pointer === 'direct'
+    ? 'Your hand zone maps onto the whole screen: put your hand where you want the cursor'
+    : 'Like a mouse: slow moves are precise, fast moves go far. Drop your hand and raise it again to reposition';
   for (const m of document.querySelectorAll<HTMLElement>('.meter em')) m.style.left = settings.pinchAt + '%';
   $('#cam').classList.toggle('off', !settings.enabled);
   for (const d of ['left', 'right', 'up', 'down'] as FlickDir[]) {
@@ -158,7 +173,70 @@ function drawSkeleton(t: Telemetry) {
   }
 }
 
+// ---------- pinch calibration ----------
+let calib: { phase: 'relax' | 'pinch' | 'done'; t0: number; relaxed: number; peaks: PeakCounter | null; result: CalibResult | null } | null = null;
+function calibStep(t: Telemetry) {
+  if (!calib) return;
+  const v = t.fingers[0] || 0, now = performance.now();
+  $('#calib-fill').style.width = Math.min(100, v * 100) + '%';
+  if (!t.hands) { $('#calib-steps').textContent = 'Show your hand to the camera…'; calib.t0 = now; return; }
+  api.mute(3000);
+  if (calib.phase === 'relax') {
+    calib.relaxed = Math.max(calib.relaxed, v);
+    const left = Math.max(0, 2500 - (now - calib.t0));
+    $('#calib-steps').textContent = left ? `Measuring your relaxed hand… ${Math.ceil(left / 1000)}` : '';
+    if (!left) {
+      calib.phase = 'pinch';
+      calib.t0 = now;
+      calib.peaks = new PeakCounter(Math.max(0.35, calib.relaxed + 0.06));
+      $('#calib-title').textContent = 'Now pinch, three times';
+      $('#calib-text').textContent = 'Touch your index finger to your thumb the way you naturally would to click, then open again. Three times.';
+    }
+  } else if (calib.phase === 'pinch' && calib.peaks) {
+    calib.peaks.push(v);
+    const n = calib.peaks.peaks.length;
+    $('#calib-steps').textContent = `Pinches: ${'●'.repeat(Math.min(3, n))}${'○'.repeat(Math.max(0, 3 - n))}`;
+    if (n >= 3 || now - calib.t0 > 15000) {
+      calib.phase = 'done';
+      calib.result = calibrate(calib.relaxed, calib.peaks.peaks);
+      api.mute(0);
+      const r = calib.result;
+      $('#calib-title').textContent = r ? `Clicks at ${r.pinchAt}%` : "Let's try that again";
+      $('#calib-text').textContent = r
+        ? `Your relaxed hand reads ${Math.round(calib.relaxed * 100)}% and your pinches ${r.peaks.map((p) => Math.round(p * 100) + '%').join(', ')}. A click now needs ${r.pinchAt}%: every pinch you made counts, and a resting hand stays well clear.`
+        : 'Your pinches looked too close to your relaxed hand. Close the fingers fully against the thumb, and keep your palm toward the camera.';
+      $('#calib-mark').style.left = (r ? r.pinchAt : settings.pinchAt) + '%';
+      $('#calib-done').hidden = !r;
+      $('#calib-done').textContent = r ? 'Use it' : '';
+      $('#calib-cancel').textContent = r ? 'Keep my old setting' : 'Close';
+      if (!r) { $('#calib-done').hidden = false; $('#calib-done').textContent = 'Try again'; }
+    }
+  }
+}
+function openCalib() {
+  calib = { phase: 'relax', t0: performance.now(), relaxed: 0, peaks: null, result: null };
+  $('#calib-title').textContent = 'Relax your hand';
+  $('#calib-text').textContent = 'Raise your hand, palm toward the camera, and let it rest naturally for a moment. Clicks are paused while we measure.';
+  $('#calib-mark').style.left = settings.pinchAt + '%';
+  $('#calib-done').hidden = true;
+  $('#calib-cancel').textContent = 'Cancel';
+  $('#calib-steps').textContent = settings.enabled ? '' : 'Turn hand control on first.';
+  $('#calib').hidden = false;
+  api.mute(3000);
+}
+function closeCalib() { calib = null; $('#calib').hidden = true; api.mute(0); }
+$('#calib-open').addEventListener('click', (e) => { e.preventDefault(); openCalib(); });
+$('#calib-cancel').addEventListener('click', closeCalib);
+$('#calib-done').addEventListener('click', async () => {
+  const r = calib?.result;
+  if (!r) { openCalib(); return; }
+  closeCalib();
+  await set('pinchAt', r.pinchAt);
+});
+addEventListener('keydown', (e) => { if (e.key === 'Escape' && calib) closeCalib(); });
+
 api.onTelemetry((t) => {
+  calibStep(t);
   const st = $('#status');
   st.dataset.state = t.status;
   st.querySelector('span')!.textContent = t.status === 'running' ? (t.hands ? 'Hand found' : 'Show your hand') : STATUS[t.status];

@@ -115,3 +115,20 @@ select { min-width: 190px; max-width: 230px; padding: 8px 30px 8px 12px; border-
 .flick-pick select { max-width: 260px; min-width: 230px; }
 input.custom { width: 100%; box-sizing: border-box; padding: 8px 12px; border-radius: 10px; border: 1px solid var(--line); background: #17111f; color: var(--pearl); font: inherit; user-select: text; }
 input.custom:focus { outline: 1px solid #8ff5e1; }
+
+/* "Set up for…" modes */
+.modes { display: flex; flex-wrap: wrap; gap: 8px; margin: 4px 0 8px; }
+.mode { font: inherit; font-size: 13px; color: var(--pearl); background: rgba(233,222,252,.06); border: 1px solid rgba(233,222,252,.14); border-radius: 999px; padding: 7px 13px; cursor: pointer; transition: background .15s, border-color .15s; }
+.mode:hover { background: rgba(233,222,252,.12); }
+.mode[aria-checked="true"] { background: rgba(143,245,225,.16); border-color: rgba(143,245,225,.6); color: #fff; }
+.mode:focus-visible { outline: 2px solid var(--mint); outline-offset: 2px; }
+.mode-blurb { margin: 0 0 14px; font-size: 13px; opacity: .72; min-height: 1.2em; }
+
+/* Pinch calibration */
+.link { font: inherit; color: var(--mint); background: none; border: 0; padding: 0; cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }
+.calib-bar { position: relative; height: 14px; border-radius: 99px; background: rgba(233,222,252,.08); overflow: hidden; margin: 8px 0 10px; }
+.calib-bar b { position: absolute; inset: 0 auto 0 0; width: 0; background: linear-gradient(90deg, var(--peri), var(--mint)); border-radius: 99px; transition: width .06s linear; }
+.calib-bar em { position: absolute; top: -3px; bottom: -3px; width: 2px; background: #fff; left: 85%; box-shadow: 0 0 8px #fff; }
+.calib-steps { font-size: 13px; opacity: .8; min-height: 1.3em; }
+.calib-actions { display: flex; gap: 10px; justify-content: flex-end; margin-top: 8px; }
+.ghost { font: 500 14px/1 var(--display); color: var(--pearl); background: transparent; border: 1px solid var(--line); border-radius: 99px; padding: 14px 20px; cursor: pointer; }

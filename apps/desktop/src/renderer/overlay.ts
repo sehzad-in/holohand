@@ -42,6 +42,12 @@ let retryN = 0;
 let lastBeat = 0;
 let statusMsg = '';
 const sounds = new Sounds();
+/** Where the real cursor is while no hand is up (polled), so precise mode continues from there. */
+let realCursor: { x: number; y: number } | null = null;
+setInterval(async () => {
+  if (!settings?.enabled || engine?.state.hands) return;
+  try { realCursor = (await api.cursor()) || realCursor; } catch { /* main busy */ }
+}, 250);
 
 // ---------- cursor halo ----------
 const canvas = document.getElementById('halo') as HTMLCanvasElement;
@@ -112,6 +118,16 @@ function drawHalo(now: number) {
     ctx.beginPath();
     ctx.arc(x, y, R, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * prog);
     ctx.strokeStyle = col;
+    ctx.lineWidth = 3;
+    ctx.lineCap = 'round';
+    ctx.stroke();
+  }
+  // Dwell click: a second ring fills while the cursor holds still.
+  const dw = mapper?.dwell.progress || 0;
+  if (dw > 0.08) {
+    ctx.beginPath();
+    ctx.arc(x, y, R + 6, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * dw);
+    ctx.strokeStyle = '#e59cff';
     ctx.lineWidth = 3;
     ctx.lineCap = 'round';
     ctx.stroke();
@@ -203,7 +219,13 @@ function process(hands: HandInput[], t: number) {
   const palm = hands.length ? palmSample(hands[0].landmarks, t, engine.o.aspect) : null;
   const st = engine.state as unknown as { fingers?: number[]; pinch?: number };
   const closure = Math.max(...(st.fingers || [st.pinch || 0]));
-  const { actions, cues } = mapper.map(events, t, palm, engine.state.pose === 'fist', closure);
+  // Precise (mouse-like) mode carries on from wherever the real cursor is: the user may have used the mouse meanwhile.
+  if (realCursor && events.some((e) => e.type === 'handfound')) {
+    mapper.syncCursor(realCursor.x, realCursor.y);
+    cur.x = cur.tx = realCursor.x; cur.y = cur.ty = realCursor.y; cur.vx = cur.vy = 0;
+  }
+  const thr = (engine.state as unknown as { threshold?: number }).threshold ?? settings.pinchAt / 100;
+  const { actions, cues } = mapper.map(events, t, palm, engine.state.pose === 'fist', closure, thr);
   for (const e of events) {
     if (e.type === 'handfound') cur.visible = true;
     if (e.type === 'handlost') cur.visible = false;
