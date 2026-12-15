@@ -8,6 +8,7 @@ All notable changes to this project are documented here. The format follows [Kee
 - **The glowing circle is always on screen** while hand control is on. It is brighter (the same teal glow as the web cursor, with a dark rim so it shows on white pages too), follows your hand, and when no hand is in view it stays, dimmer, on the mouse cursor instead of disappearing. It only goes away when you pause HoloHand or switch the glow off.
 - The overlay that draws the glow puts itself back if Windows minimises or hides it (Win + D, "Show desktop") or another always-on-top app covers it.
 - Fixed: the fist-scroll arrows above and below the circle showed all the time.
+- Fixed: closing your hand into a fist could press the mouse button (a stray drag) on slow cameras, because the index tip swept past the thumb before the fist was recognised. A drag now only begins once that moment has passed; a very quick pinch-and-move still drags.
 - **One file.** The Windows build is a single `HoloHand-x.y.z.exe`, uploaded without a zip around it. Double-click it and HoloHand installs itself for you in a few seconds (no wizard, no questions, no admin prompt) and opens. No more choosing between a setup file and a portable file.
 
 ### Desktop 0.6.0: hands-free, practice, and fixes

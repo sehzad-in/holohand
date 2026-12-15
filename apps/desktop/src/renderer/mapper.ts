@@ -52,7 +52,7 @@ const FIST_GUARD_MS = 450;
 export class DesktopMapper {
   private dragging = false;
   /** Engine said "drag" but the hand has barely moved yet: hold off pressing so a shaky pinch is still a click. */
-  private pending: { x: number; y: number; t: number; at: { x: number; y: number } } | null = null;
+  private pending: { x: number; y: number; t: number; at: { x: number; y: number }; last?: { x: number; y: number } } | null = null;
   private lastMove = { x: -1, y: -1 };
   private zoomAcc = 0;
   readonly fist = new FistScroll();
@@ -204,7 +204,11 @@ export class DesktopMapper {
         case 'drag':
           if (this.pending) {
             const p = this.pending;
-            if (Math.hypot(e.x - p.x, e.y - p.y) > DRAG_COMMIT || now - p.t > DRAG_HOLD_MS) {
+            p.last = { x: e.x, y: e.y };
+            // Wait out the fist guard first: a hand closing into a fist sweeps the index tip past the thumb and across
+            // the frame before the fist itself is recognised, and that must never press the mouse button.
+            const settled = now - this.pinchStartT > this.fistGuard && !this.pinchTainted && !fistPose && !this.fist.active;
+            if (settled && (Math.hypot(e.x - p.x, e.y - p.y) > DRAG_COMMIT || now - p.t > DRAG_HOLD_MS)) {
               this.pending = null;
               this.emitMove(actions, p.at.x, p.at.y, true);
               this.pointer.jump(p.at.x, p.at.y);
@@ -267,7 +271,20 @@ export class DesktopMapper {
             const p = this.pending;
             this.pending = null;
             // Closing into a fist passes through a pinch: that release is never a click.
-            if (g.leftClick && !fistPose && now - this.lastFistT > this.fistGuard && !this.pinchTainted) {
+            const clean = !fistPose && now - this.lastFistT > this.fistGuard && !this.pinchTainted;
+            const moved = p.last && Math.hypot(p.last.x - p.x, p.last.y - p.y) > DRAG_COMMIT;
+            if (moved && g.drag && clean && !curled) {
+              // A quick pinch-and-move, released before a drag could safely begin: do the whole drag now.
+              const k = this.reach / (1 - 2 * EDGE);
+              this.emitMove(actions, p.at.x, p.at.y, true);
+              this.pointer.jump(p.at.x, p.at.y);
+              actions.push({ t: 'down', b: 'left' });
+              const to = { x: clamp01(p.at.x + (p.last!.x - p.x) * k), y: clamp01(p.at.y + (p.last!.y - p.y) * k) };
+              this.emitMove(actions, to.x, to.y, true);
+              this.pointer.jump(to.x, to.y);
+              actions.push({ t: 'up', b: 'left' });
+              cues.push('drag');
+            } else if (g.leftClick && clean) {
               clickAt('left', p.at);
               cues.push('click');
             }

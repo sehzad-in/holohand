@@ -27,6 +27,26 @@ describe('DesktopMapper', () => {
     expect(a.filter((x) => x.t === 'click' || x.t === 'down')).toEqual([]);
   });
 
+  it('a hand closing into a fist never starts a drag, even when the fingertips jump before the fist shows', () => {
+    const m = new DesktopMapper(S);
+    const a: { t: string }[] = [];
+    // ~9 fps: the index tip passes the thumb and leaps across the frame while the other fingers curl.
+    a.push(...m.map([ev('pinchstart', { finger: 'index' }), ev('dragstart', { finger: 'index' })], 1000).actions);
+    a.push(...m.map([ev('drag', { finger: 'index', x: 0.5, y: 0.62 })], 1110).actions);
+    a.push(...m.map([ev('drag', { finger: 'index', x: 0.5, y: 0.66 })], 1220, null, true).actions);
+    for (let t = 1330; t < 2400; t += 110) a.push(...m.map([ev('drag', { finger: 'index', x: 0.5, y: 0.7 })], t, null, true).actions);
+    a.push(...m.map([ev('pinchend', { finger: 'index' }), ev('dragend', { finger: 'index' })], 2400).actions);
+    expect(a.filter((x) => x.t === 'click' || x.t === 'down')).toEqual([]);
+  });
+
+  it('a real pinch-and-move still drags', () => {
+    const m = new DesktopMapper(S);
+    const a: { t: string }[] = [];
+    a.push(...m.map([ev('pinchstart', { finger: 'index' }), ev('dragstart', { finger: 'index' })], 1000).actions);
+    for (let t = 1033, y = 0.5; t < 1800; t += 33, y += 0.01) a.push(...m.map([ev('drag', { finger: 'index', x: 0.5, y })], t).actions);
+    expect(a.filter((x) => x.t === 'down')).toHaveLength(1);
+  });
+
   it('at 5 fps, a clean tap well after a fist still clicks', () => {
     const m = new DesktopMapper(S);
     m.map([], 1000, null, true);
