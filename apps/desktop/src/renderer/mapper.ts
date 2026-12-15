@@ -13,7 +13,8 @@
  */
 import type { InputAction, Settings } from '../shared/types';
 import { flickCombo } from '../shared/shortcuts';
-import { FistScroll, Flick, PalmAim, Steady, type HandSample } from './hand-gestures';
+import { FistScroll, Flick, PalmAim, type HandSample } from './hand-gestures';
+import { Dwell, OneEuro, Pointer, RestGuard, type PointerTuning } from './pointer';
 
 // The engine's event union is widened here so this file works with both the current and the finger-aware engine.
 export interface EngineEvent {
@@ -51,20 +52,28 @@ const FIST_GUARD_MS = 450;
 export class DesktopMapper {
   private dragging = false;
   /** Engine said "drag" but the hand has barely moved yet: hold off pressing so a shaky pinch is still a click. */
-  private pending: { x: number; y: number; t: number } | null = null;
+  private pending: { x: number; y: number; t: number; at: { x: number; y: number } } | null = null;
   private lastMove = { x: -1, y: -1 };
   private zoomAcc = 0;
   readonly fist = new FistScroll();
   private flick = new Flick();
   private fistDebounce = 0;
-  /** After a fist scroll the cursor eases from where it was parked back to the hand, instead of jumping. */
-  private glide: { ox: number; oy: number; t: number } | null = null;
-  private engineXY = { x: 0.5, y: 0.5 };
   /** Opening or closing a fist sweeps the fingertips past the thumb: pinches that start near a fist are ignored. */
   private lastFistT = -Infinity;
   private pinchStartT = -1e9;
+  /** Where the current pinch should click: where the cursor was before the fingers began to close. */
+  private press: { x: number; y: number } | null = null;
+  private lastClick: { t: number; x: number; y: number } | null = null;
   private aim = new PalmAim();
-  private steady = new Steady();
+  readonly pointer = new Pointer();
+  readonly rest = new RestGuard();
+  readonly dwell = new Dwell();
+  /** Precise mode tracks the palm itself, unclamped: the engine's zone pins at its edges, which would stall the cursor. */
+  private hx = new OneEuro();
+  private hy = new OneEuro();
+  private sizeEma = 0;
+  private lastT = 0;
+  private mode: string | null = null;
   /** Screen width / height, so the steadiness circle is round. */
   screenAspect = 16 / 9;
   private get nearFist() { return this.pinchStartT - this.lastFistT < FIST_GUARD_MS; }
@@ -87,12 +96,25 @@ export class DesktopMapper {
   /** Wheel units per palm length of fist travel (slow speed), from the scroll-speed setting. */
   private get scrollBase() { return 240 + this.s.scrollSpeed * 72; } // 1 → 312, 5 → 600, 10 → 960
 
+  private get tuning(): PointerTuning {
+    return { mode: this.s.pointer || 'precise', gain: Math.pow(1.09, this.s.sensitivity - 6), steadyR: this.steadyR, aspect: this.screenAspect };
+  }
+
+  /** The cursor as it stands (screen 0..1). */
+  get cursor() { return this.pointer.out; }
+
   /**
-   * One camera frame. `hand` is the primary hand's palm (null when no hand), `fist` the engine's debounced fist pose.
+   * One camera frame. `hand` is the primary hand's palm (null when no hand), `fist` the engine's debounced fist pose,
+   * `closure` the strongest pinch closure and `thr` the closure where a pinch fires.
    */
-  map(events: EngineEvent[], now: number, hand: HandSample | null = null, fistPose = false, closure = 0): MapperOut {
+  map(events: EngineEvent[], now: number, hand: HandSample | null = null, fistPose = false, closure = 0, thr = 0.85): MapperOut {
     const actions: InputAction[] = [], cues: string[] = [];
     const g = this.s.gestures;
+
+    // --- Rest guard: a hand that isn't presenting itself to the camera only ever moves the cursor (or nothing).
+    if (events.some((e) => e.type === 'handfound')) this.rest.found(now);
+    const resting = this.s.restGuard !== false && !!hand && this.rest.update(now, hand.nz, hand.y);
+    const armed = this.s.restGuard === false || this.rest.armed(now);
 
     if (fistPose) this.lastFistT = now;
     // --- Fist scroll (before cursor moves, so a starting fist parks the cursor this very frame).
@@ -101,24 +123,20 @@ export class DesktopMapper {
     // Once scrolling, a curled hand (no straight finger) keeps the grab even if the engine's pose flickers for a frame.
     const curled = !!hand && hand.straight === 0;
     if (curled && this.fist.active) this.lastFistT = now;
-    const holding = g.scroll && !this.dragging && !this.pending && (fistPose || (this.fist.active && curled));
+    const holding = g.scroll && !this.dragging && !this.pending && (this.fist.active ? fistPose || curled : fistPose && armed);
     this.fistDebounce = holding ? this.fistDebounce + 1 : 0;
     const w = this.fist.update(hand, this.fistDebounce >= 2 || (this.fist.active && holding), { base: this.scrollBase, natural: this.s.naturalScroll });
     if (w.dx || w.dy) actions.push({ t: 'scroll', dx: w.dx, dy: w.dy });
     if (!wasFist && this.fist.active) cues.push('grab');
+    if (wasFist && !this.fist.active) cues.push('release');
 
     // --- Palm aim: frozen while the hand is busy (closing a pinch, dragging, scrolling) so clicks land where aimed.
-    const busy = this.fist.active || fistPose || curled || this.dragging || !!this.pending || closure > 0.45;
+    const busy = this.fist.active || fistPose || curled || this.dragging || !!this.pending || closure > 0.45 || resting;
     const off = this.s.palmAim ? this.aim.update(hand, busy, AIM_GAIN) : (this.aim.reset(), this.aim.offset);
-
-    if (wasFist && !this.fist.active) {
-      cues.push('release');
-      this.glide = { ox: this.lastMove.x - clamp01(this.toScreen(this.engineXY.x) + off.x), oy: this.lastMove.y - clamp01(this.toScreen(this.engineXY.y) + off.y), t: now };
-    }
 
     // --- Flick, from palm velocity (flat hand, not while pinching, dragging or scrolling).
     if (g.swipe) {
-      const blocked = this.fist.active || fistPose || this.dragging || !!this.pending || events.some((e) => e.type === 'pinchstart');
+      const blocked = !armed || this.fist.active || fistPose || this.dragging || !!this.pending || events.some((e) => e.type === 'pinchstart');
       const dir = this.flick.update(hand, blocked, true, { sensitivity: (this.s.sensitivity - 1) / 9 });
       if (dir) {
         const combo = flickCombo(this.s.flicks, this.s.flickCustom, dir);
@@ -126,23 +144,43 @@ export class DesktopMapper {
       }
     }
 
-    const move = (x: number, y: number, force = false) => {
-      this.engineXY = { x, y };
-      if (this.fist.active && !force) return; // cursor stays parked while scrolling, so the wheel goes to that window
-      let sx = clamp01(this.toScreen(x) + off.x), sy = clamp01(this.toScreen(y) + off.y);
-      if (this.glide) {
-        const k = Math.exp(-(now - this.glide.t) / 220);
-        if (k < 0.02) this.glide = null;
-        else { sx = clamp01(sx + this.glide.ox * k); sy = clamp01(sy + this.glide.oy * k); }
-      }
-      // Steadiness: tremor inside a small circle is ignored. Not while gliding back from a scroll (it is already smooth).
-      if (this.glide) this.steady.set(sx, sy);
-      else ({ x: sx, y: sy } = this.steady.apply(sx, sy, this.steadyR, this.screenAspect));
-      if (force || Math.abs(sx - this.lastMove.x) > 1e-4 || Math.abs(sy - this.lastMove.y) > 1e-4) {
-        actions.push({ t: 'move', x: sx, y: sy });
-        this.lastMove = { x: sx, y: sy };
-      }
+    // --- Cursor: one pointer update per frame, from the last position the engine reported.
+    let ev: EngineEvent | undefined;
+    for (const e of events) if (e.type === 'move' || e.type === 'drag' || e.type === 'handfound') ev = e;
+    const tune = this.tuning;
+    if (events.some((e) => e.type === 'handfound') || tune.mode !== this.mode) {
+      this.pointer.reacquire(tune.mode);
+      this.hx.reset(); this.hy.reset(); this.sizeEma = 0;
+      this.mode = tune.mode;
+    }
+    if (ev) {
+      const hold = this.fist.active || !!this.pending || resting || (this.pinchHeld && !this.dragging);
+      let tx = clamp01(this.toScreen(ev.x) + off.x), ty = clamp01(this.toScreen(ev.y) + off.y);
+      if (tune.mode === 'precise' && hand) ({ x: tx, y: ty } = this.handTrack(hand, now, off));
+      const p = this.pointer.update({ t: now, x: tx, y: ty, closure, thr, hold, dragging: this.dragging }, tune);
+      this.emitMove(actions, p.x, p.y);
+    }
+
+    const clickAt = (b: 'left' | 'right', at: { x: number; y: number }) => {
+      let { x, y } = at;
+      // A second tap close in time and space is a double-click: land it exactly on the first, or Windows won't pair them.
+      const lc = this.lastClick;
+      if (b === 'left' && lc && now - lc.t < 550 && Math.hypot((x - lc.x) * this.screenAspect, y - lc.y) < 0.03) ({ x, y } = lc);
+      this.emitMove(actions, x, y, true);
+      this.pointer.jump(x, y);
+      actions.push({ t: 'click', b });
+      this.dwell.clicked(x, y);
+      if (b === 'left') this.lastClick = { t: now, x, y };
     };
+    const pressAt = () => this.press || this.pointer.pressPoint(now);
+
+    // --- Dwell click (opt-in): the cursor held still clicks where it rests.
+    if (ev && this.s.dwellMs > 0 && g.leftClick) {
+      const blocked = !armed || resting || this.fist.active || fistPose || this.dragging || !!this.pending || this.pinchHeld || closure > 0.5;
+      const at = this.dwell.update(now, this.pointer.out.x, this.pointer.out.y, this.s.dwellMs, blocked, this.screenAspect);
+      if (at) { clickAt('left', at); cues.push('click'); }
+    } else this.dwell.reset();
+
     for (const e of events) {
       const finger = e.finger || 'index';
       switch (e.type) {
@@ -152,56 +190,57 @@ export class DesktopMapper {
             const p = this.pending;
             if (Math.hypot(e.x - p.x, e.y - p.y) > DRAG_COMMIT || now - p.t > DRAG_HOLD_MS) {
               this.pending = null;
-              move(p.x, p.y, true);
+              this.emitMove(actions, p.at.x, p.at.y, true);
+              this.pointer.jump(p.at.x, p.at.y);
               actions.push({ t: 'down', b: 'left' });
               this.dragging = true;
               cues.push('drag');
-            } else break; // keep the cursor parked on the press point
+            }
           }
-          move(e.x, e.y);
           break;
         case 'handfound':
           this.fist.stop();
-          this.glide = null;
-          this.steady.reset();
-          move(e.x, e.y, true);
           cues.push('found');
           break;
         case 'handlost':
           this.pending = null;
+          this.press = null;
+          this.pinchHeld = false;
           this.endDrag(actions);
           this.fist.stop();
           this.flick.reset();
           this.aim.reset();
-          this.steady.reset();
+          this.rest.reset();
+          this.dwell.reset();
           cues.push('lost');
           break;
         case 'pinchstart':
           this.pinchStartT = now;
+          this.pinchHeld = true;
+          this.press = this.pointer.pressPoint(now);
           if (curled && finger !== 'index') this.lastFistT = now;
-          if (this.nearFist) break;
+          if (this.nearFist || !armed) break;
           cues.push(finger === 'index' ? 'press' : finger === 'middle' ? 'press-right' : 'press-zoom');
           break;
         case 'pinch':
           // A tap (pinch + release without moving). Click where the pinch began.
-          if (finger === 'index' && g.leftClick && !this.nearFist && now - this.lastFistT > FIST_GUARD_MS) {
-            move(e.x, e.y, true);
-            actions.push({ t: 'click', b: 'left' });
+          if (finger === 'index' && g.leftClick && armed && !this.nearFist && now - this.lastFistT > FIST_GUARD_MS) {
+            clickAt('left', pressAt());
             cues.push('click');
           }
           break;
         case 'rightclick':
           // A real right click keeps the index up; a hand with every finger curled is a fist on its way open or shut.
-          if (g.rightClick && !this.nearFist && now - this.lastFistT > FIST_GUARD_MS && !curled && !this.fist.active) {
-            move(e.x, e.y, true);
-            actions.push({ t: 'click', b: 'right' });
+          if (g.rightClick && armed && !this.nearFist && now - this.lastFistT > FIST_GUARD_MS && !curled && !this.fist.active) {
+            clickAt('right', pressAt());
             cues.push('right-click');
           }
           break;
         case 'dragstart':
-          if (finger === 'index' && !this.dragging && !this.pending && !this.nearFist) {
-            if (g.drag) this.pending = { x: e.x, y: e.y, t: now };
-            else if (g.leftClick) this.pending = { x: e.x, y: e.y, t: Infinity };
+          if (finger === 'index' && armed && !this.dragging && !this.pending && !this.nearFist) {
+            const at = pressAt();
+            if (g.drag) this.pending = { x: e.x, y: e.y, t: now, at };
+            else if (g.leftClick) this.pending = { x: e.x, y: e.y, t: Infinity, at };
           }
           break;
         case 'dragend':
@@ -212,23 +251,48 @@ export class DesktopMapper {
             this.pending = null;
             // Closing into a fist passes through a pinch: that release is never a click.
             if (g.leftClick && !fistPose && now - this.lastFistT > FIST_GUARD_MS) {
-              move(p.x, p.y, true);
-              actions.push({ t: 'click', b: 'left' });
+              clickAt('left', p.at);
               cues.push('click');
             }
           }
           if (finger === 'index' || e.type === 'dragend') this.endDrag(actions);
+          if (e.type === 'pinchend') { this.pinchHeld = false; this.press = null; }
           break;
         case 'zoomstart':
           this.zoomAcc = 0;
-          if (g.zoom) cues.push('zoom');
+          if (g.zoom && armed) cues.push('zoom');
           break;
         case 'zoom':
-          if (g.zoom && !this.nearFist && !this.fist.active && !curled) this.zoomBy(e.delta || 0, actions);
+          if (g.zoom && armed && !this.nearFist && !this.fist.active && !curled) this.zoomBy(e.delta || 0, actions);
           break;
       }
     }
     return { actions, cues };
+  }
+
+  private pinchHeld = false;
+
+  /**
+   * Palm position in "screen fractions", unclamped, smoothed like the engine's cursor. Same scale as direct mode
+   * (the hand zone is ~2.1 palm lengths tall), so one hand movement feels alike in both modes.
+   */
+  private handTrack(h: HandSample, now: number, off: { x: number; y: number }) {
+    const dt = this.lastT ? Math.min(200, Math.max(1, now - this.lastT)) : 33;
+    this.lastT = now;
+    this.sizeEma = this.sizeEma ? this.sizeEma + (h.size - this.sizeEma) * (1 - Math.exp(-dt / 1500)) : h.size;
+    const k = (this.s.sensitivity - 1) / 9 - 0.5;
+    const zone = 2.1 * (1 - k * 0.6) * (1 - 2 * EDGE) / this.reach; // palm lengths per screen height
+    const ux = (-(h.x * h.aspect) / this.sizeEma) / (zone * this.screenAspect), uy = h.y / this.sizeEma / zone;
+    const sm = { minCutoff: 0.9 * Math.pow(0.8, this.s.smoothing - 5), beta: 4 };
+    for (const f of [this.hx, this.hy]) { f.minCutoff = sm.minCutoff; f.beta = sm.beta; }
+    return { x: this.hx.filter(ux, now) + off.x, y: this.hy.filter(uy, now) + off.y };
+  }
+
+  private emitMove(actions: InputAction[], x: number, y: number, force = false) {
+    if (force || Math.abs(x - this.lastMove.x) > 1e-4 || Math.abs(y - this.lastMove.y) > 1e-4) {
+      actions.push({ t: 'move', x, y });
+      this.lastMove = { x, y };
+    }
   }
 
   private zoomBy(delta: number, actions: InputAction[]) {
@@ -252,16 +316,24 @@ export class DesktopMapper {
     return u.dx || u.dy ? [{ t: 'scroll', dx: u.dx, dy: u.dy }] : [];
   }
 
+  /** The real cursor is somewhere else (the user moved the mouse): continue from there in precise mode. */
+  syncCursor(x: number, y: number) {
+    if ((this.s.pointer || 'precise') === 'precise') { this.pointer.jump(x, y); this.lastMove = { x, y }; }
+  }
+
   /** Stop everything (pause, hand lost, settings change). */
   reset(): InputAction[] {
     const a: InputAction[] = [];
     this.pending = null;
+    this.press = null;
+    this.pinchHeld = false;
     this.endDrag(a);
     this.fist.stop();
     this.flick.reset();
     this.aim.reset();
-    this.steady.reset();
-    this.glide = null;
+    this.rest.reset();
+    this.dwell.reset();
+    this.pointer.reacquire(this.tuning.mode);
     this.zoomAcc = 0;
     return a;
   }

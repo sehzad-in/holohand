@@ -3,6 +3,8 @@ export type SwipeAction = 'arrows' | 'history' | 'desktops' | 'media' | 'off';
 export type PerfMode = 'quality' | 'balanced' | 'battery';
 export type HandPref = 'auto' | 'right' | 'left';
 export type FlickDir = 'left' | 'right' | 'up' | 'down';
+/** direct = the screen maps the hand zone; precise = mouse-like, with acceleration (lift the hand to reposition). */
+export type PointerMode = 'direct' | 'precise';
 
 export interface Settings {
   /** Hand control on/off (global shortcut Ctrl+Alt+H). */
@@ -25,6 +27,14 @@ export interface Settings {
   flicks: Record<FlickDir, string>;
   /** Typed combos ("ctrl+shift+t") for directions set to 'custom'. */
   flickCustom: Partial<Record<FlickDir, string>>;
+  /** How the hand drives the cursor. */
+  pointer: PointerMode;
+  /** A hand that isn't facing the camera (typing, resting, reaching for a mug) never clicks, scrolls or flicks. */
+  restGuard: boolean;
+  /** Dwell click: hold the cursor still this long (ms) to click. 0 = off. */
+  dwellMs: number;
+  /** Last "Set up for…" choice (see shared/modes.ts). Informational: every setting stays editable. */
+  mode: string;
   /** Tilting the palm also aims the cursor, like a flashlight. */
   palmAim: boolean;
   /** Click sounds. */
@@ -55,6 +65,10 @@ export const DEFAULT_SETTINGS: Settings = {
   gestures: { leftClick: true, drag: true, rightClick: true, scroll: true, zoom: true, swipe: true },
   flicks: { left: 'arrow-left', right: 'arrow-right', up: 'arrow-up', down: 'arrow-down' },
   flickCustom: {},
+  pointer: 'precise',
+  restGuard: true,
+  dwellMs: 0,
+  mode: 'everyday',
   palmAim: true,
   sounds: true,
   volume: 0.5,

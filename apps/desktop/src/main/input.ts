@@ -13,6 +13,8 @@ export interface InputBackend {
   keys(combo: string[]): void;
   /** Small click targets near a physical point (e.g. window caption buttons) that the cursor should stick to. */
   targets?(px: number, py: number): Rect[];
+  /** Lowercase .exe name of the app in front ('' if unknown). */
+  foregroundApp?(): string;
   /** Our own windows (the overlay) are never targets. */
   ignoreWindow?(hwnd: number): void;
 }

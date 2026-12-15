@@ -6,6 +6,10 @@ on:
   pull_request:
     paths: ['apps/desktop/**', 'packages/holohand/src/**', '.github/workflows/desktop.yml']
   workflow_dispatch:
+concurrency:
+  # A newer push to the same branch (or its PR) cancels the older run.
+  group: ${{ github.workflow }}-${{ github.head_ref || github.ref }}
+  cancel-in-progress: true
 permissions:
   contents: read
 jobs:

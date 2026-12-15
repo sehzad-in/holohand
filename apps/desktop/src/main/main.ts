@@ -5,6 +5,7 @@ import { createBackend, InputRouter } from './input';
 import { SettingsStore } from './settings';
 import type { InputAction, Settings, Telemetry } from '../shared/types';
 import { validCombo } from '../shared/shortcuts';
+import { MODES, applyMode } from '../shared/modes';
 
 const DEV = process.argv.includes('--dev');
 const TEST = !!process.env.HOLOHAND_INPUT_LOG;
@@ -47,6 +48,8 @@ let quitting = false;
 let shortcutOk = true;
 /** Last sign of life from the overlay's tracking loop (see the watchdog below). */
 let lastBeat = 0;
+/** Calibration in the panel: tracking runs, but nothing reaches the OS until this time. */
+let muteUntil = 0;
 const overlayCrashes: number[] = [];
 
 const icon = (name: string) => nativeImage.createFromPath(path.join(RES, 'assets', name));
@@ -171,6 +174,7 @@ function refreshTray() {
   tray.setContextMenu(Menu.buildFromTemplate([
     { label: on ? 'Pause hand control' : 'Resume hand control', accelerator: shortcutOk ? SHORTCUT : undefined, click: () => setEnabled(!on) },
     { label: 'Open HoloHand', click: () => createPanel(true) },
+    { label: 'Set up for', submenu: Object.entries(MODES).map(([id, m]) => ({ label: m.label, type: 'radio' as const, checked: store.data.mode === id, click: () => { const p = applyMode(id); if (p) apply(p); } })) },
     { type: 'separator' },
     { label: 'Start with Windows', type: 'checkbox', checked: store.data.launchAtLogin, visible: process.platform !== 'linux', click: (i) => apply({ launchAtLogin: i.checked }) },
     { type: 'separator' },
@@ -211,10 +215,21 @@ app.whenReady().then(async () => {
     displays: screen.getAllDisplays().map((d, i) => ({ id: d.id, label: `Display ${i + 1}${d.id === screen.getPrimaryDisplay().id ? ' (main)' : ''}`, size: `${d.size.width}×${d.size.height}` })),
     shortcutOk,
   })));
+  ipcMain.handle('cursor:get', guard(() => {
+    const b = targetDisplay().bounds, p = screen.getCursorScreenPoint();
+    if (p.x < b.x || p.y < b.y || p.x >= b.x + b.width || p.y >= b.y + b.height) return null;
+    return { x: (p.x - b.x) / Math.max(1, b.width - 1), y: (p.y - b.y) / Math.max(1, b.height - 1) };
+  }));
   ipcMain.on('input', (e, actions: InputAction[]) => {
     if (!fromOverlay(e) || !store.data.enabled || !Array.isArray(actions)) return;
+    if (Date.now() < muteUntil) { lastBeat = Date.now(); return; }
     lastBeat = Date.now();
     for (const a of actions) if (validAction(a)) router.apply(a);
+  });
+  ipcMain.on('input:mute', (e, ms: number) => {
+    if (!ownFrame(e) || typeof ms !== 'number' || !Number.isFinite(ms)) return;
+    muteUntil = Date.now() + Math.max(0, Math.min(60_000, ms));
+    if (ms > 0) router.releaseAll();
   });
   ipcMain.on('input:release', (e) => { if (fromOverlay(e)) router.releaseAll(); });
   ipcMain.on('alive', (e) => { if (fromOverlay(e)) lastBeat = Date.now(); });

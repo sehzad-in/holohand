@@ -12,6 +12,10 @@ const api = {
   onCameraRestart: (fn: () => void) => { ipcRenderer.on('camera:restart', () => fn()); },
   telemetry: (t: Telemetry) => ipcRenderer.send('telemetry', t),
   onTelemetry: (fn: (t: Telemetry) => void) => { ipcRenderer.on('telemetry', (_e, t) => fn(t)); },
+  /** Real cursor position on the target display, 0..1. */
+  cursor: (): Promise<{ x: number; y: number } | null> => ipcRenderer.invoke('cursor:get'),
+  /** Stop sending OS input for `ms` (calibration), 0 = resume. Tracking keeps running. */
+  mute: (ms: number) => ipcRenderer.send('input:mute', ms),
   openPanel: () => ipcRenderer.send('panel:open'),
 };
 

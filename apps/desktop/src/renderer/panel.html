@@ -34,15 +34,34 @@
         <div class="meter" data-f="1"><span class="m-name">Middle</span><span class="m-act">Right click</span><div class="m-bar"><b></b><em></em></div></div>
         <div class="meter" data-f="3"><span class="m-name">Pinky</span><span class="m-act">Hold + move up/down to zoom</span><div class="m-bar"><b></b><em></em></div></div>
       </div>
+      <button type="button" class="practice-open" id="practice-open">Practice: click 8 targets with your hand</button>
       <p class="hint"><kbd>Ctrl</kbd> <kbd>Alt</kbd> <kbd>H</kbd> pauses or resumes from anywhere. HoloHand keeps running in the tray when you close this window.</p>
     </section>
 
     <section class="settings" id="settings">
+      <h2>Set up for</h2>
+      <div class="modes" id="modes" role="radiogroup" aria-label="Set up for"></div>
+      <p class="mode-blurb" id="mode-blurb"></p>
+
       <h2>Feel</h2>
+      <label class="row"><span><b>Cursor style</b><small id="pointer-help">Like a mouse: slow moves are precise, fast moves go far. Drop your hand and raise it again to reposition</small></span>
+        <select data-k="pointer">
+          <option value="precise">Mouse-like (recommended)</option>
+          <option value="direct">Direct: the screen maps your hand</option>
+        </select></label>
       <label class="row slider"><span><b>Sensitivity</b><small>Higher = less hand travel to reach the screen edges</small></span><input type="range" min="1" max="10" step="1" data-k="sensitivity" /><output></output></label>
       <label class="row slider"><span><b>Steadiness</b><small>Higher = the cursor ignores more of your hand's natural shake</small></span><input type="range" min="1" max="10" step="1" data-k="smoothing" /><output></output></label>
-      <label class="row slider"><span><b>Click when fingers are</b><small>How closed a pinch must be to count</small></span><input type="range" min="60" max="97" step="1" data-k="pinchAt" data-unit="%" /><output></output></label>
+      <label class="row slider"><span><b>Click when fingers are</b><small>How closed a pinch must be to count. <button type="button" class="link" id="calib-open">Fit it to my hand</button></small></span><input type="range" min="60" max="97" step="1" data-k="pinchAt" data-unit="%" /><output></output></label>
       <label class="row slider"><span><b>Scroll speed</b></span><input type="range" min="1" max="10" step="1" data-k="scrollSpeed" /><output></output></label>
+      <label class="row"><span><b>Ignore resting hands</b><small>A hand that isn't facing the camera (typing, on the desk, holding a mug) never clicks, scrolls or flicks</small></span><button class="switch" role="switch" data-k="restGuard"><i></i></button></label>
+      <label class="row"><span><b>Click by holding still</b><small>Hold the cursor still to click: no pinch needed. Good for tired or shaky hands</small></span>
+        <select data-k="dwellMs" data-num="1">
+          <option value="0">Off</option>
+          <option value="600">After 0.6 s</option>
+          <option value="900">After 0.9 s</option>
+          <option value="1300">After 1.3 s</option>
+          <option value="2000">After 2 s</option>
+        </select></label>
       <label class="row"><span><b>Tilt to aim</b><small>Tilting your palm also moves the cursor, like a flashlight: small turns reach the edges</small></span><button class="switch" role="switch" data-k="palmAim"><i></i></button></label>
       <label class="row"><span><b>Sticky window buttons</b><small>The cursor locks onto minimize, maximize and close so a pinch lands</small></span><button class="switch" role="switch" data-k="snap"><i></i></button></label>
       <label class="row"><span><b>Natural scrolling</b><small>The page follows your fist, like dragging a touchscreen</small></span><button class="switch" role="switch" data-k="naturalScroll"><i></i></button></label>
@@ -96,9 +115,9 @@
     <div class="card">
       <p class="eyebrow">Welcome to HoloHand</p>
       <h2>Your hand is the mouse now.</h2>
-      <p>Raise one hand, palm toward the camera, about an arm's length away. A relaxed hand only moves the cursor; nothing happens until you pinch, make a fist or flick. Everything runs on this computer: the camera picture never leaves it.</p>
+      <p>Raise one hand, palm toward the camera, about an arm's length away, and move it like a mouse: slow for precision, quick to go far. Lower it and raise it again to reposition. A relaxed or resting hand never clicks; nothing happens until you pinch, make a fist or flick. Rest your elbow on the desk so your arm doesn't tire. Everything runs on this computer: the camera picture never leaves it.</p>
       <ul class="cheats">
-        <li><i>↖</i><b>Move or tilt</b><span>Move the cursor</span></li>
+        <li><i>↖</i><b>Move your palm</b><span>Moves the cursor like a mouse</span></li>
         <li><i>IT</i><b>Index + thumb</b><span>Click, or hold to drag</span></li>
         <li><i>MT</i><b>Middle + thumb</b><span>Right click</span></li>
         <li><i>PT</i><b>Pinky + thumb</b><span>Zoom: move up or down</span></li>
@@ -106,6 +125,27 @@
         <li><i>⇆</i><b>Flick</b><span>Your shortcuts</span></li>
       </ul>
       <button class="primary" id="welcome-go">Try it: pinch to click me</button>
+    </div>
+  </div>
+  <div class="practice" id="practice" hidden>
+    <div class="practice-top"><span id="practice-count">Target 1 of 8</span><button type="button" class="ghost sm" id="practice-close">Done</button></div>
+    <button type="button" class="target" id="target" aria-label="Target"></button>
+    <div class="practice-result" id="practice-result" hidden>
+      <p class="eyebrow">Your round</p>
+      <h2 id="practice-head"></h2>
+      <p id="practice-tip"></p>
+      <div class="calib-actions"><button type="button" class="ghost" id="practice-again">Another round</button><button type="button" class="primary" id="practice-fix" hidden></button></div>
+    </div>
+  </div>
+
+  <div class="welcome" id="calib" hidden>
+    <div class="card">
+      <p class="eyebrow">Fit the click to your hand</p>
+      <h2 id="calib-title">Relax your hand</h2>
+      <p id="calib-text">Raise your hand, palm toward the camera, and let it rest naturally for a moment. Clicks are paused while we measure.</p>
+      <div class="calib-bar"><b id="calib-fill"></b><em id="calib-mark"></em></div>
+      <p class="calib-steps" id="calib-steps"></p>
+      <div class="calib-actions"><button class="ghost" id="calib-cancel" type="button">Cancel</button><button class="primary" id="calib-done" type="button" hidden>Use it</button></div>
     </div>
   </div>
   <script type="module" src="./panel.ts"></script>
