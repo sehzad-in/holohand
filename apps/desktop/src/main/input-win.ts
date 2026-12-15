@@ -39,6 +39,31 @@ export function createWindowsBackend(koffi: any): InputBackend {
     const dwm = koffi.load('dwmapi.dll');
     DwmGetWindowAttribute = dwm.func('__stdcall', 'DwmGetWindowAttribute', 'int32', ['intptr_t', 'uint32', koffi.out(koffi.pointer(RECT)), 'uint32']);
   } catch { /* no DWM */ }
+  // --- Foreground app (for per-app setups): the .exe name of the window in front, lowercase, e.g. "powerpnt.exe".
+  const GetForegroundWindow = user32.func('__stdcall', 'GetForegroundWindow', 'intptr_t', []);
+  const GetWindowThreadProcessId = user32.func('__stdcall', 'GetWindowThreadProcessId', 'uint32', ['intptr_t', koffi.out(koffi.pointer('uint32'))]);
+  const kernel32 = koffi.load('kernel32.dll');
+  const OpenProcess = kernel32.func('__stdcall', 'OpenProcess', 'intptr_t', ['uint32', 'bool', 'uint32']);
+  const CloseHandle = kernel32.func('__stdcall', 'CloseHandle', 'bool', ['intptr_t']);
+  const QueryFullProcessImageNameW = kernel32.func('__stdcall', 'QueryFullProcessImageNameW', 'bool', ['intptr_t', 'uint32', 'void *', koffi.inout(koffi.pointer('uint32'))]);
+  let fgCache = { hwnd: 0, name: '' };
+  const foregroundApp = (): string => {
+    const hwnd = Number(GetForegroundWindow());
+    if (!hwnd) return '';
+    if (hwnd === fgCache.hwnd) return fgCache.name;
+    const pid = [0];
+    GetWindowThreadProcessId(hwnd, pid);
+    let name = '';
+    const h = pid[0] ? Number(OpenProcess(0x1000 /* PROCESS_QUERY_LIMITED_INFORMATION */, false, pid[0])) : 0;
+    if (h) {
+      try {
+        const buf = Buffer.alloc(2048), len = [1024];
+        if (QueryFullProcessImageNameW(h, 0, buf, len)) name = buf.toString('utf16le', 0, len[0] * 2).split(/[\\/]/).pop()!.toLowerCase();
+      } finally { CloseHandle(h); }
+    }
+    fgCache = { hwnd, name };
+    return name;
+  };
   const SKIP_CLASSES = new Set(['Shell_TrayWnd', 'Shell_SecondaryTrayWnd', 'Progman', 'WorkerW', 'Windows.UI.Core.CoreWindow']);
   const ignored = new Set<number>();
   let cache: { hwnd: number; t: number; rects: Rect[] } = { hwnd: 0, t: 0, rects: [] };
@@ -95,6 +120,7 @@ export function createWindowsBackend(koffi: any): InputBackend {
   return {
     name: 'windows-sendinput',
     targets: captionButtons,
+    foregroundApp,
     ignoreWindow(h: number) { ignored.add(h); },
     moveTo(px, py) {
       // Physical pixels over the virtual desktop → 0..65535.
