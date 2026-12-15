@@ -14,6 +14,7 @@ import { HeadMapper, type FaceInput } from './head';
 import { loadFaceTracker, type FaceTracker } from './face-tracker';
 import type { DesktopApi } from '../preload/preload';
 import type { InputAction, PerfMode, Settings, Telemetry } from '../shared/types';
+import { haloAlpha } from '../shared/halo';
 
 declare global { interface Window { holohand: DesktopApi; __hh?: unknown } }
 const api = window.holohand;
@@ -47,23 +48,29 @@ let retryN = 0;
 let lastBeat = 0;
 let statusMsg = '';
 const sounds = new Sounds();
-/** Where the real cursor is while no hand is up (polled), so precise mode continues from there. */
+/**
+ * Where the real cursor is while no hand is up (polled): precise mode continues from there, and the glow waits on it.
+ * null = the mouse is on another display.
+ */
 let realCursor: { x: number; y: number } | null = null;
 setInterval(async () => {
-  if (!settings?.enabled || engine?.state.hands) return;
-  try { realCursor = (await api.cursor()) || realCursor; } catch { /* main busy */ }
-}, 250);
+  if (!settings?.enabled || cur.visible) return;
+  try { realCursor = await api.cursor(); } catch { /* main busy */ }
+}, 40);
 
 // ---------- cursor halo ----------
 const canvas = document.getElementById('halo') as HTMLCanvasElement;
 const ctx = canvas.getContext('2d')!;
 const cur = { x: 0.5, y: 0.5, tx: 0.5, ty: 0.5, vx: 0, vy: 0, t: 0, visible: false, alpha: 0, lastSent: { x: -1, y: -1 } };
+/** Where the glow is drawn: the hand cursor while tracking, otherwise it glides after the real mouse. */
+const glow = { x: 0.5, y: 0.5, placed: false };
 const ripples: { x: number; y: number; t: number; color: string }[] = [];
-const FINGER_COLOR: Record<string, string> = { index: '#8ff5e1', middle: '#ffc27a', pinky: '#ff8fd8' };
+const BRAND = '#8ff5e1';
+const FINGER_COLOR: Record<string, string> = { index: BRAND, middle: '#ffc27a', pinky: '#ff8fd8' };
 
 // The glow lives in a small canvas that follows the cursor (not a full-screen canvas): a few hundred KB instead of
-// tens of MB of GPU memory on a 4K screen, and nothing is drawn at all while there's no hand.
-const HALO = 128;
+// tens of MB of GPU memory on a 4K screen. It is never display:none while hand control is on (see shared/halo.ts).
+const HALO = 160;
 function resize() {
   const dpr = devicePixelRatio || 1;
   canvas.width = Math.round(HALO * dpr);
@@ -75,32 +82,45 @@ addEventListener('resize', resize);
 resize();
 let haloIdle = true;
 
-function drawHalo(now: number) {
-  const show = settings?.halo && settings.enabled && cur.visible;
-  cur.alpha += ((show ? 1 : 0) - cur.alpha) * 0.2;
+function drawHalo(now: number, dt: number) {
+  const target = haloAlpha({ enabled: !!settings?.enabled, halo: !!settings?.halo, tracking: cur.visible, cursorOnScreen: !!realCursor });
+  cur.alpha += (target - cur.alpha) * (1 - Math.exp(-dt / 70));
   if (cur.alpha < 0.02 && !ripples.length) {
-    if (!haloIdle) { ctx.clearRect(0, 0, HALO, HALO); canvas.style.display = 'none'; haloIdle = true; }
+    if (!haloIdle) { ctx.clearRect(0, 0, HALO, HALO); canvas.style.opacity = '0'; haloIdle = true; }
     return;
   }
-  if (haloIdle) { canvas.style.display = ''; haloIdle = false; }
+  if (haloIdle) { canvas.style.opacity = '1'; haloIdle = false; }
+  // Follow the hand cursor exactly; with no hand, glide after the real mouse (polled every 40 ms).
+  if (cur.visible) { glow.x = cur.x; glow.y = cur.y; glow.placed = true; }
+  else if (realCursor) {
+    if (!glow.placed) { glow.x = realCursor.x; glow.y = realCursor.y; glow.placed = true; }
+    const k = 1 - Math.exp(-dt / 25);
+    glow.x += (realCursor.x - glow.x) * k;
+    glow.y += (realCursor.y - glow.y) * k;
+  }
   const W = innerWidth, H = innerHeight;
   // Canvas is centred on the cursor; everything below is drawn relative to that centre.
-  const cx = cur.x * W, cy = cur.y * H;
-  canvas.style.transform = `translate(${Math.round(cx - HALO / 2)}px, ${Math.round(cy - HALO / 2)}px)`;
+  const cx = glow.x * W, cy = glow.y * H;
+  canvas.style.left = Math.round(cx - HALO / 2) + 'px';
+  canvas.style.top = Math.round(cy - HALO / 2) + 'px';
   ctx.clearRect(0, 0, HALO, HALO);
   for (let i = ripples.length - 1; i >= 0; i--) {
     const r = ripples[i], k = (now - r.t) / 450;
     if (k >= 1) { ripples.splice(i, 1); continue; }
     ctx.beginPath();
-    ctx.arc(r.x * W - cx + HALO / 2, r.y * H - cy + HALO / 2, 14 + k * 34, 0, Math.PI * 2);
+    ctx.arc(r.x * W - cx + HALO / 2, r.y * H - cy + HALO / 2, 16 + k * 40, 0, Math.PI * 2);
     ctx.strokeStyle = r.color;
-    ctx.globalAlpha = (1 - k) * 0.9;
-    ctx.lineWidth = 2.5;
+    ctx.shadowColor = r.color;
+    ctx.shadowBlur = 16;
+    ctx.globalAlpha = (1 - k) * 0.95;
+    ctx.lineWidth = 3;
     ctx.stroke();
   }
+  ctx.shadowBlur = 0;
   if (cur.alpha < 0.02) { ctx.globalAlpha = 1; return; }
+  const tracking = cur.visible;
   const s = engine?.state as unknown as { pinch: number; fingers?: number[]; scrolling: boolean; dragging: boolean; pose: string };
-  const fingers = s?.fingers || [s?.pinch || 0, 0, 0, 0];
+  const fingers = tracking ? s?.fingers || [s?.pinch || 0, 0, 0, 0] : [0, 0, 0, 0];
   const x = HALO / 2, y = HALO / 2;
   const thr = (engine?.state as unknown as { threshold?: number })?.threshold ?? (settings?.pinchAt ?? 85) / 100;
   // Strongest finger decides colour + progress ring.
@@ -108,42 +128,72 @@ function drawHalo(now: number) {
   let fi = 0;
   for (const i of [1, 3]) if (fingers[i] > fingers[fi]) fi = i;
   const prog = Math.min(1, fingers[fi] / thr);
-  const col = FINGER_COLOR[names[fi]] || FINGER_COLOR.index;
-  ctx.globalAlpha = cur.alpha;
-  ctx.shadowColor = col;
-  ctx.shadowBlur = 14;
+  const col = prog > 0.3 ? FINGER_COLOR[names[fi]] || BRAND : BRAND;
   // Outer ring shrinks as the pinch closes.
-  const R = s?.dragging ? 15 : 22 - prog * 8;
+  const R = s?.dragging && tracking ? 17 : 24 - prog * 8;
+  ctx.globalAlpha = cur.alpha;
+  // A soft dark rim first, so the glow reads on white pages as well as dark ones.
   ctx.beginPath();
   ctx.arc(x, y, R, 0, Math.PI * 2);
-  ctx.strokeStyle = 'rgba(233,222,252,.55)';
-  ctx.lineWidth = 1.5;
+  ctx.strokeStyle = 'rgba(10,8,18,.6)';
+  ctx.lineWidth = 5.5;
   ctx.stroke();
-  if (prog > 0.05) {
+  // The glowing ring: two passes of shadow make the bloom.
+  ctx.shadowColor = col;
+  for (const blur of [18, 6]) {
+    ctx.shadowBlur = blur;
+    ctx.beginPath();
+    ctx.arc(x, y, R, 0, Math.PI * 2);
+    ctx.strokeStyle = col;
+    ctx.lineWidth = 2.2;
+    ctx.stroke();
+  }
+  // Dashed outer ring, slowly turning while a hand drives it (still when reduced motion is asked for).
+  const spin = !tracking || matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : (now / 6000) * Math.PI * 2;
+  ctx.shadowBlur = 8;
+  ctx.setLineDash([5, 7]);
+  ctx.lineDashOffset = -spin * 10;
+  ctx.globalAlpha = cur.alpha * 0.55;
+  ctx.beginPath();
+  ctx.arc(x, y, R + 7, 0, Math.PI * 2);
+  ctx.lineWidth = 1.4;
+  ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.globalAlpha = cur.alpha;
+  // Centre dot.
+  ctx.shadowBlur = 10;
+  ctx.beginPath();
+  ctx.arc(x, y, tracking ? 2.6 : 2, 0, Math.PI * 2);
+  ctx.fillStyle = col;
+  ctx.fill();
+  if (tracking && prog > 0.05) {
+    ctx.shadowColor = col;
     ctx.beginPath();
     ctx.arc(x, y, R, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * prog);
-    ctx.strokeStyle = col;
-    ctx.lineWidth = 3;
+    ctx.strokeStyle = '#ffffff';
+    ctx.shadowBlur = 14;
+    ctx.lineWidth = 3.2;
     ctx.lineCap = 'round';
     ctx.stroke();
   }
   // Dwell click: a second ring fills while the cursor holds still.
-  const dw = mapper?.dwell.progress || 0;
+  const dw = tracking ? mapper?.dwell.progress || 0 : 0;
   if (dw > 0.08) {
     ctx.beginPath();
-    ctx.arc(x, y, R + 6, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * dw);
+    ctx.arc(x, y, R + 7, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * dw);
     ctx.strokeStyle = '#e59cff';
+    ctx.shadowColor = '#e59cff';
     ctx.lineWidth = 3;
     ctx.lineCap = 'round';
     ctx.stroke();
   }
-  if (mapper?.fist.active || mapper?.fist.momentum) {
+  if (tracking && (mapper?.fist.active || mapper?.fist.gliding)) {
     ctx.fillStyle = col;
     for (const d of [-1, 1]) {
       ctx.beginPath();
-      ctx.moveTo(x - 6, y + d * (R + 6));
-      ctx.lineTo(x + 6, y + d * (R + 6));
-      ctx.lineTo(x, y + d * (R + 13));
+      ctx.moveTo(x - 6, y + d * (R + 8));
+      ctx.lineTo(x + 6, y + d * (R + 8));
+      ctx.lineTo(x, y + d * (R + 15));
       ctx.fill();
     }
   }
@@ -199,7 +249,7 @@ function animate(now: number) {
     const m = mapper?.tick(now);
     if (m?.length) api.input(m);
   }
-  drawHalo(now);
+  drawHalo(now, dt);
 }
 requestAnimationFrame(animate);
 
@@ -488,4 +538,4 @@ api.onSettings((s) => applySettings(s));
 api.getSettings().then((s) => applySettings(s, true));
 
 // Test hook (read-only snapshot).
-window.__hh = { get state() { return { status, fps, engine: engine?.state, cursor: { x: cur.x, y: cur.y } }; } };
+window.__hh = { get state() { return { status, fps, engine: engine?.state, cursor: { x: cur.x, y: cur.y }, glow: { x: glow.x, y: glow.y, alpha: cur.alpha, tracking: cur.visible } }; } };

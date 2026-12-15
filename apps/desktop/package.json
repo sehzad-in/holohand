@@ -3,7 +3,7 @@
   "productName": "HoloHand",
   "private": true,
   "type": "module",
-  "version": "0.6.0",
+  "version": "0.6.1",
   "description": "Control your whole computer with your hands. On-device, no cloud.",
   "author": "HoloHand contributors",
   "license": "MIT",
@@ -17,7 +17,7 @@
     "test": "vitest run --config vitest.config.mts",
     "typecheck": "tsc --noEmit",
     "e2e": "playwright test --config playwright.config.ts",
-    "dist:win": "pnpm build && electron-builder --win nsis portable --x64 --publish never",
+    "dist:win": "pnpm build && electron-builder --win nsis --x64 --publish never",
     "dist:mac": "pnpm build && electron-builder --mac dmg --publish never",
     "dist:linux": "pnpm build && electron-builder --linux AppImage --publish never"
   },

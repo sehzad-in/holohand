@@ -105,3 +105,68 @@ test('hands-free head mode loads the face tracker and, with no face in view, sen
   expect((state as unknown as { status: string }).status).toBe('running');
   expect(actions.filter((a) => a.t === 'click')).toEqual([]);
 });
+
+/** Painted glow pixels (summed alpha) and where the glow canvas sits. */
+const haloProbe = () => {
+  const c = document.getElementById('halo') as HTMLCanvasElement;
+  const d = c.getContext('2d')!.getImageData(0, 0, c.width, c.height).data;
+  let a = 0;
+  for (let i = 3; i < d.length; i += 4) a += d[i];
+  const st = getComputedStyle(c);
+  const g = (window as unknown as { __hh: { state: { glow: { alpha: number; tracking: boolean } } } }).__hh.state.glow;
+  return { painted: a, display: st.display, opacity: Number(st.opacity), alpha: g.alpha, tracking: g.tracking };
+};
+
+async function launch(video: string, settings: Record<string, unknown> = {}) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'hh-'));
+  fs.writeFileSync(path.join(dir, 'settings.json'), JSON.stringify({ onboarded: true, ...settings }));
+  const app = await electron.launch({
+    args: [APP, '--no-sandbox'],
+    env: { ...process.env, HOLOHAND_USER_DATA: dir, HOLOHAND_INPUT_LOG: path.join(dir, 'input.jsonl'), HOLOHAND_FAKE_VIDEO: videoPath(video), HOLOHAND_SOFTWARE_GL: '1', HOLOHAND_DELEGATE: 'CPU' },
+  });
+  const overlay = await app.waitForEvent('window', { predicate: (w) => w.url().includes('overlay'), timeout: 20000 }).catch(() => app.windows().find((w) => w.url().includes('overlay'))!);
+  await expect.poll(() => overlay.evaluate(() => (window as unknown as { __hh?: { state: { status: string } } }).__hh?.state.status).catch(() => ''), { timeout: 30000 }).toBe('running');
+  return { app, overlay };
+}
+
+test('the glowing circle is ALWAYS on screen while hand control is on, through clicks and pinches', async () => {
+  const { app, overlay } = await launch('pinch-click');
+  await expect.poll(() => overlay.evaluate(haloProbe).then((p) => p.tracking), { timeout: 15000 }).toBe(true);
+  await overlay.waitForTimeout(600);
+  for (let i = 0; i < 16; i++) {
+    const p = await overlay.evaluate(haloProbe);
+    expect(p.display).not.toBe('none');
+    expect(p.opacity).toBe(1);
+    expect(p.alpha).toBeGreaterThan(0.5);
+    // A visible ring, not a few stray pixels: at least ~600 fully opaque pixels' worth.
+    expect(p.painted).toBeGreaterThan(600 * 255);
+    await overlay.waitForTimeout(350);
+  }
+  await app.close();
+});
+
+test('with no hand in view the glow stays on the mouse cursor instead of vanishing', async () => {
+  // Hands-free mode with no face in the video: nothing tracks, so the glow must wait on the real cursor.
+  const { app, overlay } = await launch('pinch-click', { control: 'head' });
+  await overlay.waitForTimeout(1500);
+  const p = await overlay.evaluate(haloProbe);
+  expect(p.tracking).toBe(false);
+  expect(p.opacity).toBe(1);
+  expect(p.alpha).toBeGreaterThan(0.5);
+  expect(p.painted).toBeGreaterThan(400 * 255);
+  await app.close();
+});
+
+test('the overlay that draws the glow comes back if Windows minimises or hides it', async () => {
+  const { app } = await launch('pinch-click');
+  const state = () => app.evaluate(({ BrowserWindow }) => {
+    const w = BrowserWindow.getAllWindows().find((b) => b.webContents.getURL().includes('overlay'))!;
+    return { visible: w.isVisible(), minimized: w.isMinimized(), top: w.isAlwaysOnTop() };
+  });
+  expect(await state()).toEqual({ visible: true, minimized: false, top: true });
+  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().find((b) => b.webContents.getURL().includes('overlay'))!.hide());
+  await expect.poll(state, { timeout: 5000 }).toEqual({ visible: true, minimized: false, top: true });
+  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().find((b) => b.webContents.getURL().includes('overlay'))!.setAlwaysOnTop(false));
+  await expect.poll(state, { timeout: 5000 }).toEqual({ visible: true, minimized: false, top: true });
+  await app.close();
+});

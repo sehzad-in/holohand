@@ -66,9 +66,9 @@ cd apps/desktop
 pnpm start          # build + run
 pnpm test           # mapper / router unit tests
 pnpm e2e            # launches Electron with a fake webcam (Linux: wrap in xvfb-run)
-pnpm dist:win       # Windows installer + portable exe in release/ (run on Windows)
+pnpm dist:win       # the one Windows file, release/HoloHand-x.y.z.exe (run on Windows)
 ```
 
-The **Desktop app** GitHub workflow builds the Windows installer on every push, runs the unit tests and a smoke test that moves the real cursor with `SendInput` and reads it back, and uploads `HoloHand-Setup-x.y.z.exe` as an artifact.
+The **Desktop app** GitHub workflow builds the Windows installer on every push, runs the unit tests and a smoke test that moves the real cursor with `SendInput` and reads it back, and uploads `HoloHand-x.y.z.exe` as a single file (not a zip). Double-clicking it installs HoloHand for the current user in a few seconds, with no wizard or questions, and opens it.
 
 Test hooks (env vars): `HOLOHAND_FAKE_VIDEO=<file.y4m>` plays a video as the webcam, `HOLOHAND_INPUT_LOG=<file>` records OS input as JSON lines instead of sending it, `HOLOHAND_DELEGATE=CPU`, `HOLOHAND_SOFTWARE_GL=1`, `HOLOHAND_USER_DATA=<dir>`.

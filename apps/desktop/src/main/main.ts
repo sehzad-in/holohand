@@ -103,6 +103,9 @@ function createOverlay() {
   load(overlay, 'overlay.html');
   const wc = overlay.webContents;
   overlay.on('closed', () => (overlay = null));
+  // The glow must never vanish: Win+D, "Show desktop" or a shell tool can minimise or hide even a tool window.
+  overlay.on('minimize', () => keepOverlayUp());
+  overlay.on('hide', () => keepOverlayUp());
   // A crashed or hung tracker must never leave a mouse button held down. Bring it back, but give up on a crash loop.
   wc.on('render-process-gone', (_e, d) => {
     console.error('[holohand] overlay renderer gone:', d.reason);
@@ -117,6 +120,15 @@ function createOverlay() {
     setTimeout(() => { if (!overlay && !quitting) createOverlay(); }, 1000);
   });
   wc.on('unresponsive', () => router?.releaseAll());
+}
+
+/** Put the overlay back on top and on screen if anything hid it, minimised it or stacked a window above it. */
+function keepOverlayUp() {
+  if (!overlay || overlay.isDestroyed() || quitting) return;
+  if (overlay.isMinimized()) overlay.restore();
+  if (!overlay.isVisible()) overlay.showInactive();
+  if (!overlay.isAlwaysOnTop()) overlay.setAlwaysOnTop(true, 'screen-saver');
+  overlay.moveTop();
 }
 
 function placeOverlay() {
@@ -241,6 +253,8 @@ app.whenReady().then(async () => {
 
   // Watchdog: a held button with no word from the tracker for 1.5 s (renderer hung, GPU reset) is let go.
   setInterval(() => { if (router.holding && Date.now() - lastBeat > 1500) router.releaseAll(); }, 500).unref();
+  // Every 2 s: some apps (games, other always-on-top tools) can stack above the overlay and hide the glow.
+  setInterval(keepOverlayUp, 2000).unref();
 
   createOverlay();
   tray = new Tray(icon('tray.png'));
