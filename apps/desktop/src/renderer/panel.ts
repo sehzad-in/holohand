@@ -179,7 +179,7 @@ function calibStep(t: Telemetry) {
   if (!calib) return;
   const v = t.fingers[0] || 0, now = performance.now();
   $('#calib-fill').style.width = Math.min(100, v * 100) + '%';
-  if (!t.hands) { $('#calib-steps').textContent = 'Show your hand to the camera…'; calib.t0 = now; return; }
+  if (!t.hands) { $('#calib-steps').textContent = settings.enabled ? 'Show your hand to the camera…' : 'Turn hand control on first (the switch at the top).'; calib.t0 = now; return; }
   api.mute(3000);
   if (calib.phase === 'relax') {
     calib.relaxed = Math.max(calib.relaxed, v);

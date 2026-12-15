@@ -14,7 +14,7 @@
 import type { InputAction, Settings } from '../shared/types';
 import { flickCombo } from '../shared/shortcuts';
 import { FistScroll, Flick, PalmAim, type HandSample } from './hand-gestures';
-import { Dwell, Pointer, RestGuard, type PointerTuning } from './pointer';
+import { Dwell, OneEuro, Pointer, RestGuard, type PointerTuning } from './pointer';
 
 // The engine's event union is widened here so this file works with both the current and the finger-aware engine.
 export interface EngineEvent {
@@ -68,6 +68,12 @@ export class DesktopMapper {
   readonly pointer = new Pointer();
   readonly rest = new RestGuard();
   readonly dwell = new Dwell();
+  /** Precise mode tracks the palm itself, unclamped: the engine's zone pins at its edges, which would stall the cursor. */
+  private hx = new OneEuro();
+  private hy = new OneEuro();
+  private sizeEma = 0;
+  private lastT = 0;
+  private mode: string | null = null;
   /** Screen width / height, so the steadiness circle is round. */
   screenAspect = 16 / 9;
   private get nearFist() { return this.pinchStartT - this.lastFistT < FIST_GUARD_MS; }
@@ -141,10 +147,17 @@ export class DesktopMapper {
     // --- Cursor: one pointer update per frame, from the last position the engine reported.
     let ev: EngineEvent | undefined;
     for (const e of events) if (e.type === 'move' || e.type === 'drag' || e.type === 'handfound') ev = e;
-    if (events.some((e) => e.type === 'handfound')) this.pointer.reacquire(this.tuning.mode);
+    const tune = this.tuning;
+    if (events.some((e) => e.type === 'handfound') || tune.mode !== this.mode) {
+      this.pointer.reacquire(tune.mode);
+      this.hx.reset(); this.hy.reset(); this.sizeEma = 0;
+      this.mode = tune.mode;
+    }
     if (ev) {
       const hold = this.fist.active || !!this.pending || resting || (this.pinchHeld && !this.dragging);
-      const p = this.pointer.update({ t: now, x: clamp01(this.toScreen(ev.x) + off.x), y: clamp01(this.toScreen(ev.y) + off.y), closure, thr, hold, dragging: this.dragging }, this.tuning);
+      let tx = clamp01(this.toScreen(ev.x) + off.x), ty = clamp01(this.toScreen(ev.y) + off.y);
+      if (tune.mode === 'precise' && hand) ({ x: tx, y: ty } = this.handTrack(hand, now, off));
+      const p = this.pointer.update({ t: now, x: tx, y: ty, closure, thr, hold, dragging: this.dragging }, tune);
       this.emitMove(actions, p.x, p.y);
     }
 
@@ -156,6 +169,7 @@ export class DesktopMapper {
       this.emitMove(actions, x, y, true);
       this.pointer.jump(x, y);
       actions.push({ t: 'click', b });
+      this.dwell.clicked(x, y);
       if (b === 'left') this.lastClick = { t: now, x, y };
     };
     const pressAt = () => this.press || this.pointer.pressPoint(now);
@@ -257,6 +271,22 @@ export class DesktopMapper {
   }
 
   private pinchHeld = false;
+
+  /**
+   * Palm position in "screen fractions", unclamped, smoothed like the engine's cursor. Same scale as direct mode
+   * (the hand zone is ~2.1 palm lengths tall), so one hand movement feels alike in both modes.
+   */
+  private handTrack(h: HandSample, now: number, off: { x: number; y: number }) {
+    const dt = this.lastT ? Math.min(200, Math.max(1, now - this.lastT)) : 33;
+    this.lastT = now;
+    this.sizeEma = this.sizeEma ? this.sizeEma + (h.size - this.sizeEma) * (1 - Math.exp(-dt / 1500)) : h.size;
+    const k = (this.s.sensitivity - 1) / 9 - 0.5;
+    const zone = 2.1 * (1 - k * 0.6) * (1 - 2 * EDGE) / this.reach; // palm lengths per screen height
+    const ux = (-(h.x * h.aspect) / this.sizeEma) / (zone * this.screenAspect), uy = h.y / this.sizeEma / zone;
+    const sm = { minCutoff: 0.9 * Math.pow(0.8, this.s.smoothing - 5), beta: 4 };
+    for (const f of [this.hx, this.hy]) { f.minCutoff = sm.minCutoff; f.beta = sm.beta; }
+    return { x: this.hx.filter(ux, now) + off.x, y: this.hy.filter(uy, now) + off.y };
+  }
 
   private emitMove(actions: InputAction[], x: number, y: number, force = false) {
     if (force || Math.abs(x - this.lastMove.x) > 1e-4 || Math.abs(y - this.lastMove.y) > 1e-4) {

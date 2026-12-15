@@ -293,3 +293,30 @@ describe('pinch calibration', () => {
     expect(calibrate(0.2, [0.9])).toBeNull();
   });
 });
+
+describe('precise mode at the edge of the hand zone', () => {
+  it('keeps moving while the hand keeps moving, even where the engine zone pins at its edge', () => {
+    const m = new DesktopMapper(mergeSettings(DEFAULT_SETTINGS, { restGuard: false }));
+    const at = (t: number, x: number): HandSample => ({ ...palm(t), x });
+    let last = { x: 0, y: 0 };
+    const grab = (a: InputAction[]) => { for (const x of a) if (x.t === 'move') last = x; };
+    grab(m.map([ev('handfound', { x: 1 }), ev('move', { x: 1 })], 0, at(0, 0.5)).actions);
+    for (let t = 33; t < 300; t += 33) grab(m.map([ev('move', { x: 1 })], t, at(t, 0.5)).actions);
+    const x0 = last.x;
+    // The palm keeps travelling toward the user's right (image left); the engine says x = 1 the whole time.
+    for (let i = 1; i <= 20; i++) grab(m.map([ev('move', { x: 1 })], 300 + i * 33, at(300 + i * 33, 0.5 - i * 0.004)).actions);
+    expect(last.x).toBeGreaterThan(x0 + 0.05);
+  });
+});
+
+describe('dwell after a pinch click', () => {
+  it('a pinch click followed by holding still is one click, not two', () => {
+    const m = new DesktopMapper(mergeSettings(DEFAULT_SETTINGS, { dwellMs: 600 }));
+    let n = 0;
+    m.map([ev('handfound'), ev('move')], 0, palm(0));
+    for (let t = 33; t < 300; t += 33) m.map([ev('move')], t, palm(t));
+    n += m.map([ev('pinchstart'), ev('pinchend'), ev('pinch'), ev('move')], 300, palm(300)).actions.filter((a) => a.t === 'click').length;
+    for (let t = 333; t < 2000; t += 33) n += m.map([ev('move')], t, palm(t)).actions.filter((a) => a.t === 'click').length;
+    expect(n).toBe(1);
+  });
+});

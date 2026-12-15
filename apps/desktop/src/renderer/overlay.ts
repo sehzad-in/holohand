@@ -181,7 +181,9 @@ function animate(now: number) {
     const k = 1 - Math.exp(-dt / 45);
     // Lead the target by up to 40 ms along its velocity (not while pinching, so clicks land where aimed).
     const st = engine?.state as unknown as { pinching?: boolean; scrolling?: boolean } | undefined;
-    const lead = st?.pinching || mapper?.fist.active ? 0 : Math.min(16, Math.max(0, now - cur.t));
+    // Never while the pointer is frozen for a click, damped near a pinch, or the hand is nearly still: lead there only adds wobble.
+    const calm = !mapper || mapper.pointer.frozen || mapper.pointer.speed < 0.25 || (engine?.state.pinch ?? 0) > 0.45;
+    const lead = st?.pinching || mapper?.fist.active || calm ? 0 : Math.min(16, Math.max(0, now - cur.t));
     const tx = Math.min(1, Math.max(0, cur.tx + cur.vx * lead)), ty = Math.min(1, Math.max(0, cur.ty + cur.vy * lead));
     cur.x += (tx - cur.x) * k;
     cur.y += (ty - cur.y) * k;

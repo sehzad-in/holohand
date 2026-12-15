@@ -237,5 +237,26 @@ export class Dwell {
     return at;
   }
 
+  /** Any click (a pinch too) counts as fired here: the cursor resting on the spot afterwards must not click again. */
+  clicked(x: number, y: number) { this.fired = { x, y }; this.anchor = null; this.progress = 0; }
+
   reset() { this.anchor = null; this.fired = null; this.progress = 0; }
+}
+
+/** One-Euro filter (Casiez et al. 2012), for precise mode's own unclamped hand track. */
+export class OneEuro {
+  private x: number | undefined;
+  private dx = 0;
+  private t = 0;
+  constructor(public minCutoff = 1, public beta = 0, public dCutoff = 1) {}
+  filter(v: number, tMs: number): number {
+    if (this.x === undefined) { this.x = v; this.t = tMs; return v; }
+    const dt = Math.max(1e-3, (tMs - this.t) / 1000);
+    this.t = tMs;
+    const a = (fc: number) => 1 / (1 + 1 / (2 * Math.PI * fc) / dt);
+    this.dx += a(this.dCutoff) * ((v - this.x) / dt - this.dx);
+    this.x += a(this.minCutoff + this.beta * Math.abs(this.dx)) * (v - this.x);
+    return this.x;
+  }
+  reset() { this.x = undefined; this.dx = 0; }
 }
