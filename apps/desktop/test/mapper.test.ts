@@ -173,7 +173,8 @@ describe('engineOptions', () => {
     // The engine shifts pinchAt by (sensitivity - 0.5) * 0.3; the desktop pre-compensates so the slider value is exact.
     expect((o.pinchAt as number) - ((o.sensitivity as number) - 0.5) * 0.3).toBeCloseTo(0.9);
     const off = engineOptions(mergeSettings(S, { gestures: { ...S.gestures, rightClick: false, zoom: false } }), { pinchAt: 0.85 });
-    expect(off.fingers).toEqual({ index: true, middle: false, pinky: false });
+    // Pinky stays tracked with zoom off, so a pinky pinch is never mistaken for an index click.
+    expect(off.fingers).toEqual({ index: true, middle: false, pinky: true });
   });
   it('falls back to zone size + pinch thresholds on the current engine', () => {
     const lo = engineOptions(mergeSettings(S, { sensitivity: 1 }), {}) as { zone: { scale: number }; pinchEnter: number; pinchExit: number };

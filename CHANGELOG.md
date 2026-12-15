@@ -9,6 +9,7 @@ All notable changes to this project are documented here. The format follows [Kee
 - **A two-setting panel**: sensitivity and click sounds. Camera and start with Windows are tucked under "Camera and startup". The welcome is one line and four gestures.
 - The glow around the cursor is always on.
 - Fixed: closing your hand into a fist could still click or press the mouse button when the hand tracker reported the pinch late (a fist on its way shut). A pinch that arrives with the fingers already shut, or with the whole hand curling from open, is never a press. In the sandbox's 10 fps fake-camera test this went from about 1 stray press in 4 runs to none in 12.
+- Fixed: with zoom off, a pinky + thumb pinch could be read as an index pinch and left-click. The pinky is now always tracked, so a pinky pinch does nothing.
 - Tests: the v1 lock, the panel's four controls, and replays of the late-pinch traces.
 
 ### Desktop 0.6.1: the glow always stays, one file to download

@@ -265,6 +265,7 @@ export class DesktopMapper {
           if (curled && finger !== 'index') this.lastFistT = now;
           this.pinchTainted = this.nearFist || fistPose || this.fist.active || this.closingHand(now, curled);
           if (this.nearFist || !armed) break;
+          if (finger === 'pinky' && !g.zoom) break;
           cues.push(finger === 'index' ? 'press' : finger === 'middle' ? 'press-right' : 'press-zoom');
           break;
         case 'pinch':
@@ -421,7 +422,9 @@ export function engineOptions(s: Settings, supported: Record<string, unknown>): 
     const k = (s.sensitivity - 1) / 9 - 0.5;
     o.pinchAt = s.pinchAt / 100 + k * 0.3;
     o.pinchRelease = Math.max(0.4, s.pinchAt / 100 - 0.2);
-    o.fingers = { index: s.gestures.leftClick || s.gestures.drag, middle: s.gestures.rightClick, pinky: s.gestures.zoom };
+    // The pinky is always tracked, even with zoom off: a pinky pinch must be known as one, or the engine would
+    // credit it to the index finger and click.
+    o.fingers = { index: s.gestures.leftClick || s.gestures.drag, middle: s.gestures.rightClick, pinky: true };
   } else {
     // Old engine: closure = (1.1 - ratio) / (1.1 - pinchEnter). Fire when the fingers are pinchAt % closed.
     const enter = 1.1 - (s.pinchAt / 100) * 0.75;
