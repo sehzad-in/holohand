@@ -48,10 +48,20 @@ jobs:
       - name: Build installer
         working-directory: apps/desktop
         run: pnpm dist:win
-      - uses: actions/upload-artifact@v4
+      - name: Exactly one file to ship
+        id: exe
+        shell: bash
+        working-directory: apps/desktop
+        run: |
+          v=$(node -p "require('./package.json').version")
+          ls -la release/*.exe
+          n=$(ls release/*.exe | wc -l)
+          if [ "$n" != "1" ] || [ ! -f "release/HoloHand-$v.exe" ]; then echo "Expected exactly release/HoloHand-$v.exe, found $n exe files"; exit 1; fi
+          echo "file=apps/desktop/release/HoloHand-$v.exe" >> "$GITHUB_OUTPUT"
+      # Uploaded as the bare .exe (no zip around it): download, double-click, done.
+      - uses: actions/upload-artifact@v7
         with:
-          name: HoloHand-Windows
-          path: |
-            apps/desktop/release/*.exe
+          path: ${{ steps.exe.outputs.file }}
+          archive: false
           if-no-files-found: error
           retention-days: 30

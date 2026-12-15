@@ -15,19 +15,21 @@ asarUnpack:
 afterPack: scripts/after-pack.cjs
 win:
   icon: build/icon.ico
-  target: [nsis, portable]
-  artifactName: HoloHand-${version}-${arch}-${target}.${ext}
+  # ONE file: double-click HoloHand-x.y.z.exe and the app opens. It installs itself silently for this user (no wizard,
+  # no admin prompt, no choices), then launches; after that HoloHand is in the Start menu and on the desktop.
+  # A portable build is deliberately not shipped: it re-extracts ~100 MB on every launch and breaks "Start with Windows".
+  target: [nsis]
+  artifactName: HoloHand-${version}.${ext}
 nsis:
   oneClick: true
+  differentialPackage: false
   perMachine: false
   runAfterFinish: true
   createDesktopShortcut: true
   createStartMenuShortcut: true
   shortcutName: HoloHand
-  artifactName: HoloHand-Setup-${version}.${ext}
+  artifactName: HoloHand-${version}.${ext}
   deleteAppDataOnUninstall: false
-portable:
-  artifactName: HoloHand-${version}-portable.${ext}
 mac:
   icon: build/icon.png
   category: public.app-category.utilities

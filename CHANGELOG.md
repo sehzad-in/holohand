@@ -4,6 +4,21 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+### Desktop 1.0.0: three things, done well
+- **Cut to the core.** HoloHand 1.0 moves the cursor, clicks (pinch), right-clicks (middle pinch), drags, scrolls (fist), and pauses (`Ctrl + Alt + H`, or just rest your hand). Everything else is switched off: pinky zoom, flicks and shortcuts, tilt to aim, dwell click, the direct cursor, modes, practice targets and head control. Their code stays, behind one lock (`src/shared/core.ts`); your saved settings for them are kept, not deleted.
+- **A two-setting panel**: sensitivity and click sounds. Camera and start with Windows are tucked under "Camera and startup". The welcome is one line and four gestures.
+- The glow around the cursor is always on.
+- Fixed: closing your hand into a fist could still click or press the mouse button when the hand tracker reported the pinch late (a fist on its way shut). A pinch that arrives with the fingers already shut, or with the whole hand curling from open, is never a press, and a tap that ends with the hand curled right after being open waits about a tenth of a second (two camera frames when slower) to make sure no fist follows before it clicks. In the sandbox's 10 fps fake-camera test this went from about 1 stray press in 4 runs to none in 12.
+- Fixed: with zoom off, a pinky + thumb pinch could be read as an index pinch and left-click. The pinky is now always tracked, so a pinky pinch does nothing.
+- Tests: the v1 lock, the panel's four controls, and replays of the late-pinch traces.
+
+### Desktop 0.6.1: the glow always stays, one file to download
+- **The glowing circle is always on screen** while hand control is on. It is brighter (the same teal glow as the web cursor, with a dark rim so it shows on white pages too), follows your hand, and when no hand is in view it stays, dimmer, on the mouse cursor instead of disappearing. It only goes away when you pause HoloHand or switch the glow off.
+- The overlay that draws the glow puts itself back if Windows minimises or hides it (Win + D, "Show desktop") or another always-on-top app covers it.
+- Fixed: the fist-scroll arrows above and below the circle showed all the time.
+- Fixed: closing your hand into a fist could press the mouse button (a stray drag) on slow cameras, because the index tip swept past the thumb before the fist was recognised. A drag now only begins once that moment has passed; a very quick pinch-and-move still drags.
+- **One file.** The Windows build is a single `HoloHand-x.y.z.exe`, uploaded without a zip around it. Double-click it and HoloHand installs itself for you in a few seconds (no wizard, no questions, no admin prompt) and opens. No more choosing between a setup file and a portable file.
+
 ### Desktop 0.6.0: hands-free, practice, and fixes
 - **Hands-free head control** ("Control with: My head", or the Hands-free mode): turn your head to move the cursor; quick turns go far, slow turns back barely move it. Hold still to click, or switch on "Open your mouth to click". Runs on-device with MediaPipe's face model, bundled with the app. Close both eyes for 1.5 s to pause (no moves, no clicks) and again to resume, so reading or talking never triggers a dwell click.
 - **Practice targets**: click 8 targets with your hand, get a score and one setting to change.

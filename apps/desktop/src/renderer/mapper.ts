@@ -48,11 +48,14 @@ const clamp01 = (v: number) => (v < 0 ? 0 : v > 1 ? 1 : v);
 const DRAG_COMMIT = 0.055;
 const DRAG_HOLD_MS = 900;
 const FIST_GUARD_MS = 450;
+/** See closingHand(). */
+const STALE_PINCH_MS = 350;
+const CLOSING_WINDOW_MS = 1000;
 
 export class DesktopMapper {
   private dragging = false;
   /** Engine said "drag" but the hand has barely moved yet: hold off pressing so a shaky pinch is still a click. */
-  private pending: { x: number; y: number; t: number; at: { x: number; y: number } } | null = null;
+  private pending: { x: number; y: number; t: number; at: { x: number; y: number }; last?: { x: number; y: number } } | null = null;
   private lastMove = { x: -1, y: -1 };
   private zoomAcc = 0;
   readonly fist = new FistScroll();
@@ -64,6 +67,8 @@ export class DesktopMapper {
   /** Where the current pinch should click: where the cursor was before the fingers began to close. */
   private press: { x: number; y: number } | null = null;
   private lastClick: { t: number; x: number; y: number } | null = null;
+  /** A left click held back a moment because the hand may be closing into a fist (see suspectClosing()). */
+  private heldTap: { x: number; y: number; until: number } | null = null;
   private aim = new PalmAim();
   readonly pointer = new Pointer();
   readonly rest = new RestGuard();
@@ -81,11 +86,30 @@ export class DesktopMapper {
    * Fist guard in ms, stretched on slow cameras: at 5 fps three frames already take 600 ms, so a fixed 450 ms guard
    * could expire between two frames of one fist opening, and the fingertips sweeping past the thumb then read as a tap.
    */
+  /**
+   * A whole hand closing into a fist passes through a pinch, and the engine can report it late, after the fingers
+   * have already been shut for a while (it waits out its own fist candidates). A deliberate pinch is reported as the
+   * fingers meet. So a pinch that arrives with every finger curled, fingers already shut for a few frames, and an open
+   * hand (3+ straight fingers) less than a second ago is a fist on its way, never a press. A pinch whose fingers have
+   * been shut far longer than any debounce is stale and never a press either.
+   */
+  private closingHand(now: number, curled: boolean): boolean {
+    if (this.closedT < 0) return false;
+    const shutFor = now - this.closedT;
+    if (shutFor > Math.max(STALE_PINCH_MS, this.frameDt * 3.5)) return true;
+    return curled && shutFor > Math.max(150, this.frameDt * 1.5) && this.straightLog.some((e) => e.n >= 3);
+  }
+  /** Curled shut now, and open (3+ straight fingers) less than a second ago: maybe a tap, maybe a fist on its way. */
+  private suspectClosing(curled: boolean): boolean {
+    return curled && this.straightLog.some((e) => e.n >= 3);
+  }
   private get fistGuard() { return Math.max(FIST_GUARD_MS, this.frameDt * 3); }
   private frameDt = 33;
   private lastFrameT = -1;
   /** The current pinch touched a fist (began near one, or a fist or curled hand appeared while it was held). */
   private pinchTainted = false;
+  private closedT = -1;
+  private straightLog: { t: number; n: number }[] = [];
 
   constructor(public s: Settings) {}
 
@@ -133,6 +157,10 @@ export class DesktopMapper {
     // Require two frames of fist so closing into a pinch never scrolls.
     // Once scrolling, a curled hand (no straight finger) keeps the grab even if the engine's pose flickers for a frame.
     const curled = !!hand && hand.straight === 0;
+    // Closing-hand memory: when the fingers last shut, and how straight the hand was over the last second.
+    if (closure >= thr) { if (this.closedT < 0) this.closedT = now; } else this.closedT = -1;
+    if (hand) this.straightLog.push({ t: now, n: hand.straight });
+    while (this.straightLog.length && now - this.straightLog[0].t > CLOSING_WINDOW_MS) this.straightLog.shift();
     if (curled && this.fist.active) this.lastFistT = now;
     if (this.fist.active) this.lastFistT = now;
     if (this.pinchHeld && (fistPose || this.fist.active)) this.pinchTainted = true;
@@ -196,6 +224,17 @@ export class DesktopMapper {
       if (at) { clickAt('left', at); cues.push('click'); }
     } else this.dwell.reset();
 
+    // A held-back tap clicks a moment later unless the hand turned out to be closing into a fist.
+    if (this.heldTap) {
+      const h = this.heldTap;
+      if (!hand || fistPose || this.fist.active || closure >= thr || events.some((e) => e.type === 'pinchstart')) this.heldTap = null;
+      else if (now >= h.until) { this.heldTap = null; clickAt('left', h); cues.push('click'); }
+    }
+    const tapOrHold = (at: { x: number; y: number }) => {
+      if (this.suspectClosing(curled)) this.heldTap = { x: at.x, y: at.y, until: now + Math.max(120, this.frameDt * 2.5) };
+      else { clickAt('left', at); cues.push('click'); }
+    };
+
     let endPress = false;
     for (const e of events) {
       const finger = e.finger || 'index';
@@ -204,7 +243,11 @@ export class DesktopMapper {
         case 'drag':
           if (this.pending) {
             const p = this.pending;
-            if (Math.hypot(e.x - p.x, e.y - p.y) > DRAG_COMMIT || now - p.t > DRAG_HOLD_MS) {
+            p.last = { x: e.x, y: e.y };
+            // Wait out the fist guard first: a hand closing into a fist sweeps the index tip past the thumb and across
+            // the frame before the fist itself is recognised, and that must never press the mouse button.
+            const settled = now - this.pinchStartT > this.fistGuard && !this.pinchTainted && !fistPose && !this.fist.active;
+            if (settled && (Math.hypot(e.x - p.x, e.y - p.y) > DRAG_COMMIT || now - p.t > DRAG_HOLD_MS)) {
               this.pending = null;
               this.emitMove(actions, p.at.x, p.at.y, true);
               this.pointer.jump(p.at.x, p.at.y);
@@ -228,6 +271,9 @@ export class DesktopMapper {
           this.aim.reset();
           this.rest.reset();
           this.dwell.reset();
+          this.closedT = -1;
+          this.straightLog = [];
+          this.heldTap = null;
           cues.push('lost');
           break;
         case 'pinchstart':
@@ -235,15 +281,15 @@ export class DesktopMapper {
           this.pinchHeld = true;
           this.press = this.pointer.pressPoint(now);
           if (curled && finger !== 'index') this.lastFistT = now;
-          this.pinchTainted = this.nearFist || fistPose || this.fist.active;
+          this.pinchTainted = this.nearFist || fistPose || this.fist.active || this.closingHand(now, curled);
           if (this.nearFist || !armed) break;
+          if (finger === 'pinky' && !g.zoom) break;
           cues.push(finger === 'index' ? 'press' : finger === 'middle' ? 'press-right' : 'press-zoom');
           break;
         case 'pinch':
           // A tap (pinch + release without moving). Click where the pinch began.
           if (finger === 'index' && g.leftClick && armed && !this.nearFist && now - this.lastFistT > this.fistGuard && !this.pinchTainted) {
-            clickAt('left', pressAt());
-            cues.push('click');
+            tapOrHold(pressAt());
           }
           break;
         case 'rightclick':
@@ -267,9 +313,21 @@ export class DesktopMapper {
             const p = this.pending;
             this.pending = null;
             // Closing into a fist passes through a pinch: that release is never a click.
-            if (g.leftClick && !fistPose && now - this.lastFistT > this.fistGuard && !this.pinchTainted) {
-              clickAt('left', p.at);
-              cues.push('click');
+            const clean = !fistPose && now - this.lastFistT > this.fistGuard && !this.pinchTainted;
+            const moved = p.last && Math.hypot(p.last.x - p.x, p.last.y - p.y) > DRAG_COMMIT;
+            if (moved && g.drag && clean && !curled) {
+              // A quick pinch-and-move, released before a drag could safely begin: do the whole drag now.
+              const k = this.reach / (1 - 2 * EDGE);
+              this.emitMove(actions, p.at.x, p.at.y, true);
+              this.pointer.jump(p.at.x, p.at.y);
+              actions.push({ t: 'down', b: 'left' });
+              const to = { x: clamp01(p.at.x + (p.last!.x - p.x) * k), y: clamp01(p.at.y + (p.last!.y - p.y) * k) };
+              this.emitMove(actions, to.x, to.y, true);
+              this.pointer.jump(to.x, to.y);
+              actions.push({ t: 'up', b: 'left' });
+              cues.push('drag');
+            } else if (g.leftClick && clean) {
+              tapOrHold(p.at);
             }
           }
           if (finger === 'index' || e.type === 'dragend') this.endDrag(actions);
@@ -380,7 +438,9 @@ export function engineOptions(s: Settings, supported: Record<string, unknown>): 
     const k = (s.sensitivity - 1) / 9 - 0.5;
     o.pinchAt = s.pinchAt / 100 + k * 0.3;
     o.pinchRelease = Math.max(0.4, s.pinchAt / 100 - 0.2);
-    o.fingers = { index: s.gestures.leftClick || s.gestures.drag, middle: s.gestures.rightClick, pinky: s.gestures.zoom };
+    // The pinky is always tracked, even with zoom off: a pinky pinch must be known as one, or the engine would
+    // credit it to the index finger and click.
+    o.fingers = { index: s.gestures.leftClick || s.gestures.drag, middle: s.gestures.rightClick, pinky: true };
   } else {
     // Old engine: closure = (1.1 - ratio) / (1.1 - pinchEnter). Fire when the fingers are pinchAt % closed.
     const enter = 1.1 - (s.pinchAt / 100) * 0.75;
