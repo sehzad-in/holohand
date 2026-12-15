@@ -177,13 +177,14 @@ describe('double-click', () => {
 });
 
 /** Replays a recorded MediaPipe landmark fixture through the real engine and mapper. */
-function replay(name: string, patch: Partial<Settings>) {
+function replay(name: string, patch: Partial<Settings>, every = 1, offset = 0) {
   const fx = JSON.parse(fs.readFileSync(new URL(`../../../packages/holohand/test/fixtures/${name}.json`, import.meta.url), 'utf8'));
   const s = mergeSettings(DEFAULT_SETTINGS, patch);
   const engine = new GestureEngine({ ...defaultEngineOptions, ...(engineOptions(s, defaultEngineOptions as never) as object), aspect: fx.aspect });
   const m = new DesktopMapper(s);
   const acts: (InputAction & { at: number })[] = [];
-  for (const f of fx.frames) {
+  for (const [i, f] of (fx.frames as { t: number; hands: { landmarks: never }[] }[]).entries()) {
+    if (i % every !== offset) continue;
     const t = 1000 + f.t;
     const events = engine.update(f.hands, t) as unknown as EngineEvent[];
     const st = engine.state as unknown as { fingers: number[]; threshold: number };
@@ -220,6 +221,23 @@ describe('recorded gestures through engine + mapper', () => {
       const downs = a.filter((x) => x.t === 'down').length, ups = a.filter((x) => x.t === 'up').length;
       expect(downs).toBe(ups);
       expect(a.filter((x) => x.t === 'click' && (x as { b: string }).b === 'right').length).toBeLessThanOrEqual(1);
+    });
+  }
+});
+
+describe('recorded gestures on slow cameras (every 2nd to 4th frame, every phase)', () => {
+  for (const every of [2, 3, 4]) for (let off = 0; off < every; off++) {
+    it(`1/${every} rate, phase ${off}: a tap clicks once, a fist never clicks, a right click is never a left click, buttons always released`, () => {
+      const fist = replay('fist', { pointer: 'precise' }, every, off);
+      expect(fist.filter((x) => x.t === 'click' || x.t === 'down')).toEqual([]);
+      const right = replay('right-click', { pointer: 'precise' }, every, off);
+      expect(right.filter((x) => x.t === 'click' && (x as { b: string }).b === 'left')).toEqual([]);
+      const pc = replay('pinch-click', { pointer: 'precise' }, every, off).filter((x) => x.t === 'click');
+      expect(pc.length).toBe(1); // the recording is ~14 fps, so 1/4 rate is a 3.5 fps camera: the tap still lands once
+      for (const name of ['showreel', 'pinch-drag', 'pinch-click']) {
+        const a = replay(name, { pointer: 'precise' }, every, off);
+        expect(a.filter((x) => x.t === 'down').length).toBe(a.filter((x) => x.t === 'up').length);
+      }
     });
   }
 });
