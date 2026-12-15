@@ -4,6 +4,17 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+### Desktop 0.5.0: steadiness, accuracy and modes
+- **Mouse-like cursor (new default).** Pointer acceleration: slow hand = precise, fast hand = far. No fixed hand zone, so no reaching; lower and raise the hand to reposition. The old behaviour is still there as Cursor style: Direct.
+- **Clicks land where you aimed.** The cursor freezes the moment the fingers start closing fast, slows to 40% as they near the click threshold, and the click lands where the cursor was before the closing began.
+- **Steadier at rest, no lag in motion.** The tremor dead zone now melts away as the hand speeds up, and the cursor no longer leads its target while the hand is nearly still.
+- **Resting hands never act.** A palm that isn't facing the camera (typing, on the desk, holding a mug) or sits at the bottom of the picture can't click, scroll, zoom or flick. A freshly raised hand moves the cursor at once and acts after 250 ms. Switchable.
+- **Double-clicks pair reliably**: a quick second tap lands exactly on the first.
+- **Click by holding still** (opt-in dwell click) for tired or shaky hands.
+- **Set up for…**: one-click modes for everyday use, presenting, hands-busy (cooking, workshop), couch and media, and steady help.
+- **Fit it to my hand**: measures your relaxed hand and three pinches and sets the click threshold for you.
+- docs/STEADINESS.md explains every step of the pipeline.
+
 ### Changed (from real-hand testing)
 - Demo and Try page use the new mark, favicon and social card.
 - Camera errors say what happened: "in use by another app" is no longer reported as "no camera found".
