@@ -4,6 +4,13 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+### Desktop 1.0.0: three things, done well
+- **Cut to the core.** HoloHand 1.0 moves the cursor, clicks (pinch), right-clicks (middle pinch), drags, scrolls (fist), and pauses (`Ctrl + Alt + H`, or just rest your hand). Everything else is switched off: pinky zoom, flicks and shortcuts, tilt to aim, dwell click, the direct cursor, modes, practice targets and head control. Their code stays, behind one lock (`src/shared/core.ts`); your saved settings for them are kept, not deleted.
+- **A two-setting panel**: sensitivity and click sounds. Camera and start with Windows are tucked under "Camera and startup". The welcome is one line and four gestures.
+- The glow around the cursor is always on.
+- Fixed: closing your hand into a fist could still click or press the mouse button when the hand tracker reported the pinch late (a fist on its way shut). A pinch that arrives with the fingers already shut, or with the whole hand curling from open, is never a press. In the sandbox's 10 fps fake-camera test this went from about 1 stray press in 4 runs to none in 12.
+- Tests: the v1 lock, the panel's four controls, and replays of the late-pinch traces.
+
 ### Desktop 0.6.1: the glow always stays, one file to download
 - **The glowing circle is always on screen** while hand control is on. It is brighter (the same teal glow as the web cursor, with a dark rim so it shows on white pages too), follows your hand, and when no hand is in view it stays, dimmer, on the mouse cursor instead of disappearing. It only goes away when you pause HoloHand or switch the glow off.
 - The overlay that draws the glow puts itself back if Windows minimises or hides it (Win + D, "Show desktop") or another always-on-top app covers it.

@@ -48,6 +48,9 @@ const clamp01 = (v: number) => (v < 0 ? 0 : v > 1 ? 1 : v);
 const DRAG_COMMIT = 0.055;
 const DRAG_HOLD_MS = 900;
 const FIST_GUARD_MS = 450;
+/** See closingHand(). */
+const STALE_PINCH_MS = 350;
+const CLOSING_WINDOW_MS = 1000;
 
 export class DesktopMapper {
   private dragging = false;
@@ -81,11 +84,26 @@ export class DesktopMapper {
    * Fist guard in ms, stretched on slow cameras: at 5 fps three frames already take 600 ms, so a fixed 450 ms guard
    * could expire between two frames of one fist opening, and the fingertips sweeping past the thumb then read as a tap.
    */
+  /**
+   * A whole hand closing into a fist passes through a pinch, and the engine can report it late, after the fingers
+   * have already been shut for a while (it waits out its own fist candidates). A deliberate pinch is reported as the
+   * fingers meet. So a pinch that arrives with every finger curled, fingers already shut for a few frames, and an open
+   * hand (3+ straight fingers) less than a second ago is a fist on its way, never a press. A pinch whose fingers have
+   * been shut far longer than any debounce is stale and never a press either.
+   */
+  private closingHand(now: number, curled: boolean): boolean {
+    if (this.closedT < 0) return false;
+    const shutFor = now - this.closedT;
+    if (shutFor > Math.max(STALE_PINCH_MS, this.frameDt * 3.5)) return true;
+    return curled && shutFor > Math.max(150, this.frameDt * 1.5) && this.straightLog.some((e) => e.n >= 3);
+  }
   private get fistGuard() { return Math.max(FIST_GUARD_MS, this.frameDt * 3); }
   private frameDt = 33;
   private lastFrameT = -1;
   /** The current pinch touched a fist (began near one, or a fist or curled hand appeared while it was held). */
   private pinchTainted = false;
+  private closedT = -1;
+  private straightLog: { t: number; n: number }[] = [];
 
   constructor(public s: Settings) {}
 
@@ -133,6 +151,10 @@ export class DesktopMapper {
     // Require two frames of fist so closing into a pinch never scrolls.
     // Once scrolling, a curled hand (no straight finger) keeps the grab even if the engine's pose flickers for a frame.
     const curled = !!hand && hand.straight === 0;
+    // Closing-hand memory: when the fingers last shut, and how straight the hand was over the last second.
+    if (closure >= thr) { if (this.closedT < 0) this.closedT = now; } else this.closedT = -1;
+    if (hand) this.straightLog.push({ t: now, n: hand.straight });
+    while (this.straightLog.length && now - this.straightLog[0].t > CLOSING_WINDOW_MS) this.straightLog.shift();
     if (curled && this.fist.active) this.lastFistT = now;
     if (this.fist.active) this.lastFistT = now;
     if (this.pinchHeld && (fistPose || this.fist.active)) this.pinchTainted = true;
@@ -232,6 +254,8 @@ export class DesktopMapper {
           this.aim.reset();
           this.rest.reset();
           this.dwell.reset();
+          this.closedT = -1;
+          this.straightLog = [];
           cues.push('lost');
           break;
         case 'pinchstart':
@@ -239,7 +263,7 @@ export class DesktopMapper {
           this.pinchHeld = true;
           this.press = this.pointer.pressPoint(now);
           if (curled && finger !== 'index') this.lastFistT = now;
-          this.pinchTainted = this.nearFist || fistPose || this.fist.active;
+          this.pinchTainted = this.nearFist || fistPose || this.fist.active || this.closingHand(now, curled);
           if (this.nearFist || !armed) break;
           cues.push(finger === 'index' ? 'press' : finger === 'middle' ? 'press-right' : 'press-zoom');
           break;

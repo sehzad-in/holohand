@@ -14,13 +14,14 @@ const APP = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 test.describe.configure({ mode: 'serial' });
 test.beforeAll(async () => { await makeVideos(['pinch-click', 'pinch-curled', 'pinch-drag', 'palm-scroll', 'swipe', 'swipe-lazy', 'right-click', 'pinky-zoom', 'fist-scroll', 'fist']); });
 
-async function run(video: string, ms: number, settings: Record<string, unknown> = {}) {
+/** `all` lifts the v1 core lock (shared/core.ts) to exercise hidden features, which keep their code for v1.1. */
+async function run(video: string, ms: number, settings: Record<string, unknown> = {}, all = false) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'hh-'));
   const log = path.join(dir, 'input.jsonl');
   fs.writeFileSync(path.join(dir, 'settings.json'), JSON.stringify({ onboarded: true, ...settings }));
   const app = await electron.launch({
     args: [APP, '--no-sandbox'],
-    env: { ...process.env, HOLOHAND_USER_DATA: dir, HOLOHAND_INPUT_LOG: log, HOLOHAND_FAKE_VIDEO: videoPath(video), HOLOHAND_SOFTWARE_GL: '1', HOLOHAND_DELEGATE: 'CPU' },
+    env: { ...process.env, HOLOHAND_USER_DATA: dir, HOLOHAND_INPUT_LOG: log, HOLOHAND_FAKE_VIDEO: videoPath(video), HOLOHAND_SOFTWARE_GL: '1', HOLOHAND_DELEGATE: 'CPU', ...(all ? { HOLOHAND_ALL_FEATURES: '1' } : {}) },
   });
   const overlay = await app.waitForEvent('window', { predicate: (w) => w.url().includes('overlay'), timeout: 20000 }).catch(() => app.windows().find((w) => w.url().includes('overlay'))!);
   const want = settings.enabled === false ? 'paused' : 'running';
@@ -52,15 +53,49 @@ test('middle finger + thumb → OS right click, never a left click', async () =>
   expect(actions.some((a) => a.t === 'click' && a.b === 'left')).toBe(false);
 });
 
-test('pinky + thumb, hand up then down → Ctrl+wheel zoom in', async () => {
-  const { actions } = await run('pinky-zoom', 11000);
+test('v1 core: pinky zoom and flicks are switched off, and do nothing at all', async () => {
+  const zoom = await run('pinky-zoom', 9000, { gestures: { zoom: true, swipe: true } });
+  expect(zoom.actions.filter((a) => a.t !== 'move' && a.t !== 'wheel')).toEqual([]);
+  expect(zoom.actions.some((a) => a.t === 'zoom')).toBe(false);
+  const flick = await run('swipe', 8000, { gestures: { zoom: true, swipe: true } });
+  expect(flick.actions.filter((a) => a.t === 'keys' || a.t === 'click' || a.t === 'down')).toEqual([]);
+});
+
+test('v1 core: an old settings file with head control, tilt and dwell still runs the plain hand cursor', async () => {
+  const { actions } = await run('pinch-click', 9000, { control: 'head', palmAim: true, dwellMs: 600, pointer: 'direct', halo: false });
+  expect(actions.some((a) => a.t === 'move')).toBe(true);
+  expect(actions.filter((a) => a.t === 'click' && a.b === 'left').length).toBeGreaterThanOrEqual(1);
+});
+
+test('v1 panel: only sensitivity, sounds, camera and startup can be changed', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'hh-'));
+  fs.writeFileSync(path.join(dir, 'settings.json'), JSON.stringify({ onboarded: true }));
+  const app = await electron.launch({
+    args: [APP, '--no-sandbox'],
+    env: { ...process.env, HOLOHAND_USER_DATA: dir, HOLOHAND_INPUT_LOG: path.join(dir, 'input.jsonl'), HOLOHAND_FAKE_VIDEO: videoPath('fist'), HOLOHAND_SOFTWARE_GL: '1', HOLOHAND_DELEGATE: 'CPU' },
+  });
+  const panel = await app.waitForEvent('window', { predicate: (w) => w.url().includes('panel'), timeout: 20000 }).catch(() => app.windows().find((w) => w.url().includes('panel'))!);
+  await panel.waitForSelector('#ver:not(:empty)');
+  const keys = await panel.$$eval('[data-k]', (els) => els.map((e) => (e as HTMLElement).dataset.k));
+  expect(keys.sort()).toEqual(['cameraId', 'launchAtLogin', 'sensitivity', 'sounds']);
+  for (const gone of ['#modes', '#practice-open', '#practice', '#calib', '#flick-preset']) expect(await panel.$(gone)).toBeNull();
+  expect(await panel.$$eval('.meter', (m) => m.length)).toBe(2);
+  // A renderer can't switch a hidden feature back on.
+  const s = await panel.evaluate(() => (window as unknown as { holohand: { setSettings(p: object): Promise<{ palmAim: boolean; gestures: { zoom: boolean } }> } }).holohand.setSettings({ palmAim: true, gestures: { zoom: true } }));
+  expect(s.palmAim).toBe(false);
+  expect(s.gestures.zoom).toBe(false);
+  await app.close();
+});
+
+test('hidden for v1.1: pinky + thumb, hand up then down → Ctrl+wheel zoom in', async () => {
+  const { actions } = await run('pinky-zoom', 11000, {}, true);
   const z = actions.filter((a) => a.t === 'zoom');
   expect(z.some((a) => a.steps > 0)).toBe(true);
   expect(actions.some((a) => a.t === 'click')).toBe(false);
 });
 
-test('lazy flick → swipe key', async () => {
-  const { actions } = await run('swipe-lazy', 9000);
+test('hidden for v1.1: lazy flick → swipe key', async () => {
+  const { actions } = await run('swipe-lazy', 9000, {}, true);
   expect(actions.some((a) => a.t === 'keys')).toBe(true);
 });
 
@@ -93,15 +128,15 @@ test('open palm and a plain fist do nothing but move the cursor', async () => {
   expect(fist.actions.filter((a) => a.t === 'click' || a.t === 'down' || a.t === 'keys')).toEqual([]);
 });
 
-test('flick → swipe key, and pausing sends nothing', async () => {
-  const { actions } = await run('swipe', 9000);
+test('hidden for v1.1: flick → swipe key; and pausing sends nothing', async () => {
+  const { actions } = await run('swipe', 9000, {}, true);
   expect(actions.some((a) => a.t === 'keys')).toBe(true);
   const off = await run('pinch-click', 5000, { enabled: false });
   expect(off.actions).toEqual([]);
 });
 
-test('hands-free head mode loads the face tracker and, with no face in view, sends nothing', async () => {
-  const { actions, state } = await run('pinch-click', 6000, { control: 'head', dwellMs: 1000 });
+test('hidden for v1.1: hands-free head mode loads the face tracker and, with no face in view, sends nothing', async () => {
+  const { actions, state } = await run('pinch-click', 6000, { control: 'head', dwellMs: 1000 }, true);
   expect((state as unknown as { status: string }).status).toBe('running');
   expect(actions.filter((a) => a.t === 'click')).toEqual([]);
 });
@@ -117,12 +152,12 @@ const haloProbe = () => {
   return { painted: a, display: st.display, opacity: Number(st.opacity), alpha: g.alpha, tracking: g.tracking };
 };
 
-async function launch(video: string, settings: Record<string, unknown> = {}) {
+async function launch(video: string, settings: Record<string, unknown> = {}, all = false) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'hh-'));
   fs.writeFileSync(path.join(dir, 'settings.json'), JSON.stringify({ onboarded: true, ...settings }));
   const app = await electron.launch({
     args: [APP, '--no-sandbox'],
-    env: { ...process.env, HOLOHAND_USER_DATA: dir, HOLOHAND_INPUT_LOG: path.join(dir, 'input.jsonl'), HOLOHAND_FAKE_VIDEO: videoPath(video), HOLOHAND_SOFTWARE_GL: '1', HOLOHAND_DELEGATE: 'CPU' },
+    env: { ...process.env, HOLOHAND_USER_DATA: dir, HOLOHAND_INPUT_LOG: path.join(dir, 'input.jsonl'), HOLOHAND_FAKE_VIDEO: videoPath(video), HOLOHAND_SOFTWARE_GL: '1', HOLOHAND_DELEGATE: 'CPU', ...(all ? { HOLOHAND_ALL_FEATURES: '1' } : {}) },
   });
   const overlay = await app.waitForEvent('window', { predicate: (w) => w.url().includes('overlay'), timeout: 20000 }).catch(() => app.windows().find((w) => w.url().includes('overlay'))!);
   await expect.poll(() => overlay.evaluate(() => (window as unknown as { __hh?: { state: { status: string } } }).__hh?.state.status).catch(() => ''), { timeout: 30000 }).toBe('running');
@@ -147,7 +182,7 @@ test('the glowing circle is ALWAYS on screen while hand control is on, through c
 
 test('with no hand in view the glow stays on the mouse cursor instead of vanishing', async () => {
   // Hands-free mode with no face in the video: nothing tracks, so the glow must wait on the real cursor.
-  const { app, overlay } = await launch('pinch-click', { control: 'head' });
+  const { app, overlay } = await launch('pinch-click', { control: 'head' }, true);
   await overlay.waitForTimeout(1500);
   const p = await overlay.evaluate(haloProbe);
   expect(p.tracking).toBe(false);

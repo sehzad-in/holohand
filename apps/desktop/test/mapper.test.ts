@@ -27,6 +27,53 @@ describe('DesktopMapper', () => {
     expect(a.filter((x) => x.t === 'click' || x.t === 'down')).toEqual([]);
   });
 
+  // Replays of real traces (sandbox e2e, ~10 fps) where the engine reported a closing fist's pinch late.
+  const palm = (t: number, straight: number) => ({ t, x: 0.5, y: 0.5, size: 0.2, aspect: 4 / 3, straight, nz: 1 });
+  const noRest = mergeSettings(S, { restGuard: false });
+
+  it('a pinch reported after the fingers were shut for 600 ms (a fist closing) never clicks', () => {
+    const m = new DesktopMapper(noRest);
+    const a: { t: string }[] = [];
+    const frames: [number, number, number][] = [[0, 3, 0.42], [100, 2, 0.48], [200, 1, 0.53], [300, 0, 1], [400, 0, 1], [500, 0, 1], [600, 0, 1], [700, 0, 1], [800, 0, 1]];
+    for (const [t, st, cl] of frames) a.push(...m.map([ev('move')], t, palm(t, st), false, cl, 0.85).actions);
+    a.push(...m.map([ev('pinchstart', { finger: 'index' }), ev('move')], 900, palm(900, 0), false, 1, 0.85).actions);
+    a.push(...m.map([ev('move')], 1000, palm(1000, 0), false, 1, 0.85).actions);
+    a.push(...m.map([ev('pinchend', { finger: 'index' }), ev('pinch', { finger: 'index' })], 1100, palm(1100, 2), false, 0.35, 0.85).actions);
+    expect(a.filter((x) => x.t === 'click' || x.t === 'down')).toEqual([]);
+  });
+
+  it('an open hand curling shut, its pinch reported 2 frames late, never starts a drag', () => {
+    const m = new DesktopMapper(noRest);
+    const a: { t: string }[] = [];
+    const frames: [number, number, number][] = [[0, 3, 0.36], [100, 3, 0.56], [200, 2, 0.39], [300, 0, 0.64], [400, 0, 0.83], [500, 0, 1], [600, 0, 1]];
+    for (const [t, st, cl] of frames) a.push(...m.map([ev('move')], t, palm(t, st), false, cl, 0.85).actions);
+    a.push(...m.map([ev('pinchstart', { finger: 'index' }), ev('move')], 740, palm(740, 0), false, 1, 0.85).actions);
+    a.push(...m.map([ev('dragstart', { finger: 'index' }), ev('drag', { finger: 'index' })], 820, palm(820, 0), false, 1, 0.85).actions);
+    for (let t = 920; t < 1600; t += 100) a.push(...m.map([ev('drag', { finger: 'index', x: 0.5, y: 0.5 + (t - 900) / 2000 })], t, palm(t, 0), false, 1, 0.85).actions);
+    expect(a.filter((x) => x.t === 'click' || x.t === 'down')).toEqual([]);
+  });
+
+  it('a deliberate pinch still clicks: open hand, fingers meet on the frame the pinch is reported', () => {
+    const m = new DesktopMapper(noRest);
+    const a: { t: string }[] = [];
+    for (const [t, cl] of [[0, 0.15], [100, 0.15], [200, 0.46]]) a.push(...m.map([ev('move')], t, palm(t, 3), false, cl, 0.85).actions);
+    a.push(...m.map([ev('pinchstart', { finger: 'index' }), ev('move')], 300, palm(300, 0), false, 1, 0.85).actions);
+    a.push(...m.map([ev('move')], 400, palm(400, 1), false, 0.95, 0.85).actions);
+    a.push(...m.map([ev('pinchend', { finger: 'index' }), ev('pinch', { finger: 'index' })], 500, palm(500, 1), false, 0.3, 0.85).actions);
+    expect(a.filter((x) => x.t === 'click')).toHaveLength(1);
+  });
+
+  it('at 30 fps, an open palm curling straight into a pinch (2-frame debounce) still clicks', () => {
+    const m = new DesktopMapper(noRest);
+    const a: { t: string }[] = [];
+    for (let t = 0; t <= 300; t += 33) a.push(...m.map([ev('move')], t, palm(t, 4), false, 0.15, 0.85).actions);
+    a.push(...m.map([ev('move')], 333, palm(333, 0), false, 0.9, 0.85).actions);
+    a.push(...m.map([ev('move')], 366, palm(366, 0), false, 1, 0.85).actions);
+    a.push(...m.map([ev('pinchstart', { finger: 'index' }), ev('move')], 400, palm(400, 0), false, 1, 0.85).actions);
+    a.push(...m.map([ev('pinchend', { finger: 'index' }), ev('pinch', { finger: 'index' })], 520, palm(520, 0), false, 0.3, 0.85).actions);
+    expect(a.filter((x) => x.t === 'click')).toHaveLength(1);
+  });
+
   it('a hand closing into a fist never starts a drag, even when the fingertips jump before the fist shows', () => {
     const m = new DesktopMapper(S);
     const a: { t: string }[] = [];

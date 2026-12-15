@@ -5,10 +5,13 @@ import { createBackend, InputRouter } from './input';
 import { SettingsStore } from './settings';
 import type { InputAction, Settings, Telemetry } from '../shared/types';
 import { validCombo } from '../shared/shortcuts';
-import { MODES, applyMode } from '../shared/modes';
+import { CORE_EDITABLE, coreSettings } from '../shared/core';
 
 const DEV = process.argv.includes('--dev');
 const TEST = !!process.env.HOLOHAND_INPUT_LOG;
+/** Dev/tests only: lift the v1 core lock (shared/core.ts) so hidden features can still be exercised. Never in a packaged build. */
+const ALL_FEATURES = !!process.env.HOLOHAND_ALL_FEATURES && !app.isPackaged;
+const view = (s: Settings) => coreSettings(s, ALL_FEATURES);
 const SHORTCUT = 'CommandOrControl+Alt+H';
 const RES = path.join(__dirname, '..');
 
@@ -173,9 +176,9 @@ function apply(patch: Partial<Settings>) {
   router.snapper.enabled = s.snap;
   if (patch.displayId !== undefined && patch.displayId !== prev.displayId) placeOverlay();
   if (patch.launchAtLogin !== undefined && !TEST) app.setLoginItemSettings({ openAtLogin: s.launchAtLogin, args: ['--hidden'] });
-  broadcast('settings', s);
+  broadcast('settings', view(s));
   refreshTray();
-  return s;
+  return view(s);
 }
 
 function refreshTray() {
@@ -186,7 +189,6 @@ function refreshTray() {
   tray.setContextMenu(Menu.buildFromTemplate([
     { label: on ? 'Pause hand control' : 'Resume hand control', accelerator: shortcutOk ? SHORTCUT : undefined, click: () => setEnabled(!on) },
     { label: 'Open HoloHand', click: () => createPanel(true) },
-    { label: 'Set up for', submenu: Object.entries(MODES).map(([id, m]) => ({ label: m.label, type: 'radio' as const, checked: store.data.mode === id, click: () => { const p = applyMode(id); if (p) apply(p); } })) },
     { type: 'separator' },
     { label: 'Start with Windows', type: 'checkbox', checked: store.data.launchAtLogin, visible: process.platform !== 'linux', click: (i) => apply({ launchAtLogin: i.checked }) },
     { type: 'separator' },
@@ -220,7 +222,7 @@ app.whenReady().then(async () => {
   const ownFrame = (e: IpcMainEvent | IpcMainInvokeEvent) => own(e.senderFrame?.url || '');
   const fromOverlay = (e: IpcMainEvent) => !!overlay && !overlay.isDestroyed() && e.sender === overlay.webContents && ownFrame(e);
   const guard = <A extends unknown[], R>(fn: (...a: A) => R) => (e: IpcMainInvokeEvent, ...a: A): R | undefined => (ownFrame(e) ? fn(...a) : undefined);
-  ipcMain.handle('settings:get', guard(() => store.data));
+  ipcMain.handle('settings:get', guard(() => view(store.data)));
   ipcMain.handle('settings:set', guard((patch: Partial<Settings>) => apply(sanitize(patch))));
   ipcMain.handle('app:info', guard(() => ({
     version: app.getVersion(), delegate: process.env.HOLOHAND_DELEGATE || '', backend: router.backend.name, platform: process.platform, shortcut: 'Ctrl+Alt+H',
@@ -328,7 +330,7 @@ function validAction(a: InputAction): boolean {
 function sanitize(patch: Partial<Settings>): Partial<Settings> {
   if (!patch || typeof patch !== 'object') return {};
   const out: Record<string, unknown> = {};
-  for (const [k, v] of Object.entries(patch)) if (k in store.data || k === 'swipeAction') out[k] = v;
+  for (const [k, v] of Object.entries(patch)) if ((k in store.data || k === 'swipeAction') && (ALL_FEATURES || CORE_EDITABLE.has(k))) out[k] = v;
   return out as Partial<Settings>;
 }
 app.on('will-quit', () => globalShortcut.unregisterAll());

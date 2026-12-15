@@ -1,0 +1,46 @@
+name: Release desktop app
+# Pushing a tag like v1.0.0 builds the one Windows file on a real Windows machine and attaches it to a GitHub Release.
+on:
+  push:
+    tags: ['v*']
+permissions:
+  contents: write
+jobs:
+  windows:
+    name: Build and publish HoloHand.exe
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      - name: Unit tests
+        working-directory: apps/desktop
+        run: pnpm test
+      - name: SendInput smoke test (moves the real cursor)
+        working-directory: apps/desktop
+        run: node scripts/smoke-win.mjs
+      - name: Build
+        working-directory: apps/desktop
+        run: pnpm dist:win
+      - name: Check the tag matches the app version
+        id: exe
+        shell: bash
+        working-directory: apps/desktop
+        run: |
+          v=$(node -p "require('./package.json').version")
+          if [ "${GITHUB_REF_NAME}" != "v$v" ]; then echo "Tag ${GITHUB_REF_NAME} does not match app version $v"; exit 1; fi
+          n=$(ls release/*.exe | wc -l)
+          if [ "$n" != "1" ] || [ ! -f "release/HoloHand-$v.exe" ]; then echo "Expected exactly release/HoloHand-$v.exe"; exit 1; fi
+          echo "file=apps/desktop/release/HoloHand-$v.exe" >> "$GITHUB_OUTPUT"
+      - name: Attach to the release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" "${{ steps.exe.outputs.file }}" --clobber
+          else
+            gh release create "$GITHUB_REF_NAME" "${{ steps.exe.outputs.file }}" --title "HoloHand $GITHUB_REF_NAME" --notes-file .github/release-notes.md
+          fi
