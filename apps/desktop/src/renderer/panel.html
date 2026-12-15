@@ -34,6 +34,7 @@
         <div class="meter" data-f="1"><span class="m-name">Middle</span><span class="m-act">Right click</span><div class="m-bar"><b></b><em></em></div></div>
         <div class="meter" data-f="3"><span class="m-name">Pinky</span><span class="m-act">Hold + move up/down to zoom</span><div class="m-bar"><b></b><em></em></div></div>
       </div>
+      <button type="button" class="practice-open" id="practice-open">Practice: click 8 targets with your hand</button>
       <p class="hint"><kbd>Ctrl</kbd> <kbd>Alt</kbd> <kbd>H</kbd> pauses or resumes from anywhere. HoloHand keeps running in the tray when you close this window.</p>
     </section>
 
@@ -126,6 +127,17 @@
       <button class="primary" id="welcome-go">Try it: pinch to click me</button>
     </div>
   </div>
+  <div class="practice" id="practice" hidden>
+    <div class="practice-top"><span id="practice-count">Target 1 of 8</span><button type="button" class="ghost sm" id="practice-close">Done</button></div>
+    <button type="button" class="target" id="target" aria-label="Target"></button>
+    <div class="practice-result" id="practice-result" hidden>
+      <p class="eyebrow">Your round</p>
+      <h2 id="practice-head"></h2>
+      <p id="practice-tip"></p>
+      <div class="calib-actions"><button type="button" class="ghost" id="practice-again">Another round</button><button type="button" class="primary" id="practice-fix" hidden></button></div>
+    </div>
+  </div>
+
   <div class="welcome" id="calib" hidden>
     <div class="card">
       <p class="eyebrow">Fit the click to your hand</p>

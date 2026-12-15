@@ -6,6 +6,7 @@ import type { FlickDir, Settings, Telemetry } from '../shared/types';
 import { FLICK_PRESETS, SHORTCUTS, comboLabel, flickCombo } from '../shared/shortcuts';
 import { MODES, applyMode } from '../shared/modes';
 import { PeakCounter, calibrate, type CalibResult } from '../shared/calibrate';
+import { advise, targets } from '../shared/practice';
 
 declare global { interface Window { holohand: DesktopApi } }
 const api = window.holohand;
@@ -172,6 +173,56 @@ function drawSkeleton(t: Telemetry) {
     sctx.shadowBlur = 0;
   }
 }
+
+// ---------- practice targets ----------
+const ROUND = 8;
+let practice: { pts: { x: number; y: number }[]; i: number; shownAt: number; times: number[]; misses: number } | null = null;
+function showTarget() {
+  if (!practice) return;
+  const p = practice.pts[practice.i], tg = $('#target');
+  tg.classList.remove('hit');
+  tg.style.left = p.x * 100 + '%';
+  tg.style.top = p.y * 100 + '%';
+  tg.hidden = false;
+  $('#practice-count').textContent = `Target ${practice.i + 1} of ${ROUND}`;
+  practice.shownAt = performance.now();
+}
+function startPractice() {
+  practice = { pts: targets(ROUND), i: 0, shownAt: 0, times: [], misses: 0 };
+  $('#practice').hidden = false;
+  $('#practice-result').hidden = true;
+  showTarget();
+}
+function endPractice() {
+  if (!practice) return;
+  const a = advise({ hits: practice.times.length, misses: practice.misses, times: practice.times }, settings);
+  $('#target').hidden = true;
+  $('#practice-head').textContent = a.headline;
+  $('#practice-tip').textContent = a.tip;
+  const fix = $('#practice-fix');
+  fix.hidden = !a.fix;
+  if (a.fix) { fix.textContent = a.fix.label; fix.onclick = async () => { settings = await api.setSettings(a.fix!.patch as Partial<Settings>); render(); startPractice(); }; }
+  $('#practice-result').hidden = false;
+  $('#practice-count').textContent = 'Round done';
+  practice = null;
+}
+$('#practice-open').addEventListener('click', startPractice);
+$('#practice-again').addEventListener('click', startPractice);
+$('#practice-close').addEventListener('click', () => { practice = null; $('#practice').hidden = true; });
+$('#target').addEventListener('click', (e) => {
+  e.stopPropagation();
+  if (!practice) return;
+  practice.times.push((performance.now() - practice.shownAt) / 1000);
+  $('#target').classList.add('hit');
+
+  if (++practice.i >= ROUND) setTimeout(endPractice, 200);
+  else setTimeout(showTarget, 200);
+});
+$('#practice').addEventListener('click', (e) => {
+  // A click on the background (not a button) is a miss.
+  if (practice && (e.target as HTMLElement).id === 'practice') practice.misses++;
+});
+addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('#practice').hidden) { practice = null; $('#practice').hidden = true; } });
 
 // ---------- pinch calibration ----------
 let calib: { phase: 'relax' | 'pinch' | 'done'; t0: number; relaxed: number; peaks: PeakCounter | null; result: CalibResult | null } | null = null;

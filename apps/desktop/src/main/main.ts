@@ -5,6 +5,7 @@ import { createBackend, InputRouter } from './input';
 import { SettingsStore } from './settings';
 import type { InputAction, Settings, Telemetry } from '../shared/types';
 import { validCombo } from '../shared/shortcuts';
+import { MODES, applyMode } from '../shared/modes';
 
 const DEV = process.argv.includes('--dev');
 const TEST = !!process.env.HOLOHAND_INPUT_LOG;
@@ -173,6 +174,7 @@ function refreshTray() {
   tray.setContextMenu(Menu.buildFromTemplate([
     { label: on ? 'Pause hand control' : 'Resume hand control', accelerator: shortcutOk ? SHORTCUT : undefined, click: () => setEnabled(!on) },
     { label: 'Open HoloHand', click: () => createPanel(true) },
+    { label: 'Set up for', submenu: Object.entries(MODES).map(([id, m]) => ({ label: m.label, type: 'radio' as const, checked: store.data.mode === id, click: () => { const p = applyMode(id); if (p) apply(p); } })) },
     { type: 'separator' },
     { label: 'Start with Windows', type: 'checkbox', checked: store.data.launchAtLogin, visible: process.platform !== 'linux', click: (i) => apply({ launchAtLogin: i.checked }) },
     { type: 'separator' },
