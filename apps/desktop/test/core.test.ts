@@ -10,7 +10,7 @@ describe('v1 core lock', () => {
 
   it('switches every hidden feature off in what the app runs on', () => {
     const s = coreSettings(saved);
-    expect(s).toMatchObject({ control: 'hand', mouthClick: false, dwellMs: 0, palmAim: false, pointer: 'precise', halo: true });
+    expect(s).toMatchObject({ control: 'hand', mouthClick: false, dwellMs: 0, palmAim: false, pointer: 'direct', halo: true });
     expect(s.gestures).toEqual({ leftClick: true, drag: true, rightClick: true, scroll: true, zoom: false, swipe: false });
   });
 

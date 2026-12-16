@@ -14,7 +14,7 @@ HoloHand 1.0 does three things, and tries to do them well:
 
 | Hand | Does |
 | --- | --- |
-| Move your open hand | Moves the real cursor, like a mouse: slow moves are precise, fast moves travel far. Lower your hand and raise it somewhere else to reposition, the way you'd lift a mouse. A glowing circle shows where it is. |
+| Move your open hand | Moves the real cursor: it sits where your hand is, so moving your hand to a corner takes the cursor to that corner. A glowing circle shows where it is. |
 | Index + thumb, tap | Left click, where the cursor was before your fingers started closing. Tap twice to double-click. |
 | Index + thumb, hold and move | Drag: select text, move windows, drag files. |
 | Middle + thumb, tap | Right click. |

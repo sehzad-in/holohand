@@ -130,7 +130,7 @@ export class DesktopMapper {
   private get scrollBase() { return 240 + this.s.scrollSpeed * 72; } // 1 → 312, 5 → 600, 10 → 960
 
   private get tuning(): PointerTuning {
-    return { mode: this.s.pointer || 'precise', gain: Math.pow(1.09, this.s.sensitivity - 6), steadyR: this.steadyR, aspect: this.screenAspect };
+    return { mode: this.s.pointer || 'direct', gain: Math.pow(1.09, this.s.sensitivity - 6), steadyR: this.steadyR, aspect: this.screenAspect };
   }
 
   /** The cursor as it stands (screen 0..1). */
@@ -395,7 +395,7 @@ export class DesktopMapper {
 
   /** The real cursor is somewhere else (the user moved the mouse): continue from there in precise mode. */
   syncCursor(x: number, y: number) {
-    if ((this.s.pointer || 'precise') === 'precise') { this.pointer.jump(x, y); this.lastMove = { x, y }; }
+    if ((this.s.pointer || 'direct') === 'precise') { this.pointer.jump(x, y); this.lastMove = { x, y }; }
   }
 
   /** Stop everything (pause, hand lost, settings change). */

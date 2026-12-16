@@ -33,7 +33,7 @@ HoloHand 1.0 does three things and tries to do them well: point and click, scrol
 
 | Your hand | What happens |
 | --- | --- |
-| ✋ Move your open hand | The cursor follows, like a mouse. Slow moves are precise, fast moves go far. Lower your hand and raise it elsewhere to reposition, the way you'd lift a mouse. |
+| ✋ Move your open hand | The cursor follows your hand and sits where it points. Move your hand to a corner, the cursor goes to that corner. |
 | 🤏 Index + thumb, tap | Left click, exactly where you aimed before your fingers closed. Tap twice to double-click. |
 | 🤏 Index + thumb, hold and move | Drag: move windows, select text, drop files into folders. |
 | 🖖 Middle + thumb, tap | Right click. |
