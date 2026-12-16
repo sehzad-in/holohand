@@ -73,6 +73,9 @@ const FINGER_COLOR: Record<string, string> = { index: BRAND, middle: '#ffc27a', 
 const HALO = 160;
 function resize() {
   const dpr = devicePixelRatio || 1;
+  // Setting a canvas's size wipes it. The glow canvas is a fixed 160 px, so only a DPI change needs a new size:
+  // wiping it on every window resize made the glow blink out until the next frame redrew it.
+  if (canvas.width === Math.round(HALO * dpr) && canvas.style.width === HALO + 'px') return;
   canvas.width = Math.round(HALO * dpr);
   canvas.height = Math.round(HALO * dpr);
   canvas.style.width = canvas.style.height = HALO + 'px';

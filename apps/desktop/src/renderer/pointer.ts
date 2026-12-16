@@ -2,14 +2,17 @@
  * Pointer: turns the hand's target point into the cursor position. This is where steadiness and click accuracy live.
  *
  *   direct  : the screen is a map of the hand zone (hand at the top-left of the zone = cursor at the top-left).
+ *             Default again since 1.0.1: the cursor is always where the hand is, like 0.3. Precise mode (0.5 to 1.0.0)
+ *             let the cursor drift away from the hand and halved slow moves, which felt laggy and made edges hard.
  *   precise : mouse-like. The cursor moves by how much the hand moves, with pointer acceleration: slow moves are
- *             damped for precision, fast moves travel further. Lowering and raising the hand is like lifting a mouse,
- *             so the hand never has to reach far. Default since 0.5.
+ *             damped for precision, fast moves travel further. Lowering and raising the hand is like lifting a mouse.
  *
  * Both modes share three click-accuracy tricks (see docs/STEADINESS.md for the research behind them):
- *   1. Pre-pinch damping: while the fingers are closing in on the click threshold the cursor slows to 40 %.
- *   2. Pinch-onset freeze: when the fingers close fast (a click on its way) the cursor stops dead, so the twitch of
- *      the pinch itself never drags it off the button. The click lands where the cursor was when the closing began.
+ *   1. Pre-pinch damping (precise mode only): while the fingers are closing in on the click threshold the cursor
+ *      slows to 40 %. In direct mode it made the cursor trail the hand after every half-curl, so it is off there.
+ *   2. Pinch-onset freeze: when the fingers close fast (a click on its way) the cursor stops for a moment (120 ms),
+ *      so the twitch of the pinch never drags it off the button. The click lands where the cursor was when the
+ *      closing began (pressPoint), which keeps clicks accurate without a long freeze.
  *   3. Speed-adaptive steadiness: a dead zone soaks up tremor while the hand is still and melts away as it speeds up,
  *      so a steady cursor costs no lag on real moves.
  *
@@ -50,8 +53,8 @@ const smoothstep = (a: number, b: number, v: number) => { const k = clamp((v - a
 
 /** Closure speed (fraction per second) that means "a pinch is on its way". Relaxed curling is ~0.5/s; a click ~3–6/s. */
 export const ONSET_RATE = 2;
-/** Longest the cursor stays frozen for a pinch that never completes. */
-export const FREEZE_MS = 320;
+/** Longest the cursor stays frozen for a pinch that never completes. Was 320 ms (1.0.0): long enough to feel stuck. */
+export const FREEZE_MS = 120;
 /** Closure band below the threshold where the cursor slows down. */
 const DAMP_BAND = 0.3;
 const DAMP_MIN = 0.4;
@@ -62,7 +65,7 @@ const FAST_SWEEP = 1.5;
 /** Precise mode acceleration: gain at slow and at fast hand speed (screen heights per second of target motion). */
 const G_SLOW = 0.5, G_FAST = 1.7, V_SLOW = 0.15, V_FAST = 1.1;
 /** Direct mode: how fast the cursor catches back up with the hand after a hold or damping. */
-const CATCHUP_MS = 240;
+const CATCHUP_MS = 120;
 
 export class Pointer {
   /** Cursor position before the steadiness filter. */
@@ -107,7 +110,8 @@ export class Pointer {
     // --- How much of this frame's hand motion reaches the cursor.
     let k = 1;
     // Only while the fingers are actually closing: a hand that simply rests half-curled must not feel sluggish.
-    if (!f.dragging && this.closeRate > DAMP_RATE) k = 1 - (1 - DAMP_MIN) * smoothstep(f.thr - DAMP_BAND, f.thr - 0.12, f.closure);
+    // Precise mode only: in direct mode damping leaves the cursor trailing behind the hand until it catches up.
+    if (tune.mode === 'precise' && !f.dragging && this.closeRate > DAMP_RATE) k = 1 - (1 - DAMP_MIN) * smoothstep(f.thr - DAMP_BAND, f.thr - 0.12, f.closure);
     if (f.hold || this.frozen) k = 0;
 
     if (tune.mode === 'precise') {
@@ -182,8 +186,13 @@ export class Pointer {
  * Raised palms in our recordings face the camera at |nz| ≈ 0.9+; a hand on a keyboard seen from a laptop camera is
  * nearly edge-on (|nz| < 0.3).
  */
-export const REST_NZ = 0.35;
+export const REST_NZ = 0.25;
 export const REST_LOW_Y = 0.92;
+/**
+ * An edge-on palm only counts as resting in the lower part of the picture (typing, hand on the desk). Higher up it is
+ * a hand pointing at the screen with the palm turned sideways: in 1.0.0 that froze the cursor and ate clicks.
+ */
+export const REST_EDGE_Y = 0.55;
 const REST_IN_MS = 160, REST_OUT_MS = 220, ARM_MS = 250;
 
 export class RestGuard {
@@ -194,7 +203,7 @@ export class RestGuard {
 
   /** `nz` = how squarely the palm faces the camera (0 edge-on .. 1 facing), `y` = palm centre in the image. */
   update(t: number, nz: number | undefined, y: number): boolean {
-    const rest = (nz !== undefined && nz < REST_NZ) || y > REST_LOW_Y;
+    const rest = (nz !== undefined && nz < REST_NZ && y > REST_EDGE_Y) || y > REST_LOW_Y;
     if (rest) {
       this.wake = -1;
       if (this.since < 0) this.since = t;

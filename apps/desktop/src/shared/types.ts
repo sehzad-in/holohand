@@ -71,7 +71,7 @@ export const DEFAULT_SETTINGS: Settings = {
   flickCustom: {},
   control: 'hand',
   mouthClick: false,
-  pointer: 'precise',
+  pointer: 'direct',
   restGuard: true,
   dwellMs: 0,
   mode: 'everyday',

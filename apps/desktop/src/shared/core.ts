@@ -4,7 +4,7 @@ import type { Settings } from './types';
  * The v1 core. HoloHand v1 does three things: point and click (pinch, middle pinch for right click, pinch and move to
  * drag), fist to scroll, and an off switch (Ctrl+Alt+H, and a resting hand never acts).
  *
- * Everything else (head control, mouth click, dwell click, tilt to aim, the "direct" cursor, pinky zoom, flicks) is
+ * Everything else (head control, mouth click, dwell click, tilt to aim, the mouse-like "precise" cursor, pinky zoom, flicks) is
  * hidden, not deleted: its code and the user's stored values stay, and this lock only switches it off in what the app
  * actually uses. Bringing one back in v1.1 = removing one line here (and adding its control to the panel).
  *
@@ -19,7 +19,8 @@ export function coreSettings(s: Settings, all = false): Settings {
     mouthClick: false,
     dwellMs: 0,
     palmAim: false,
-    pointer: 'precise',
+    // The cursor sits where the hand is (as in 0.3). The mouse-like 'precise' mode drifted away from the hand.
+    pointer: 'direct',
     // The glowing circle always stays (Sehzad, 2026-12-15).
     halo: true,
     gestures: { ...s.gestures, zoom: false, swipe: false },

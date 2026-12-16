@@ -4,8 +4,14 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+### Desktop 1.0.1: as quick as 0.3 again
+1.0 felt worse than 0.3 with a real hand. Replaying recorded hands through both versions showed why, and this fixes it while keeping 1.0's fixes (no stray clicks from a closing fist, the always-on glow, the late-pinch guard).
+- **The cursor sits where your hand is again**, like 0.3. Since 0.5 the default was a mouse-like cursor with acceleration: slow moves went at half speed, the cursor drifted away from the hand, and reaching an edge needed a "lift your hand" move. On the recorded showreel the cursor now tracks the hand with a 0.97 motion match (0.3: 0.99, 1.0.0: 0.67).
+- **No more sticky moments before a click.** When your fingers start closing the cursor now pauses for at most 0.12 s (was 0.32 s) and catches back up twice as fast, and it no longer slows to 40 % while your fingers half-curl. Clicks still land where you aimed: they use where the cursor was before your fingers moved.
+- **A hand pointing with the palm turned sideways keeps working.** The "resting hand" check used to freeze the cursor and ignore clicks whenever your palm was not facing the camera. Now only a hand low in the picture (typing, on the desk) counts as resting.
+
 ### Desktop 1.0.0: three things, done well
-- **Cut to the core.** HoloHand 1.0 moves the cursor, clicks (pinch), right-clicks (middle pinch), drags, scrolls (fist), and pauses (`Ctrl + Alt + H`, or just rest your hand). Everything else is switched off: pinky zoom, flicks and shortcuts, tilt to aim, dwell click, the direct cursor, modes, practice targets and head control. Their code stays, behind one lock (`src/shared/core.ts`); your saved settings for them are kept, not deleted.
+- **Cut to the core.** HoloHand 1.0 moves the cursor, clicks (pinch), right-clicks (middle pinch), drags, scrolls (fist), and pauses (`Ctrl + Alt + H`, or just rest your hand). Everything else is switched off: pinky zoom, flicks and shortcuts, tilt to aim, dwell click, the mouse-like cursor (as of 1.0.1; 1.0.0 cut the direct one), modes, practice targets and head control. Their code stays, behind one lock (`src/shared/core.ts`); your saved settings for them are kept, not deleted.
 - **A two-setting panel**: sensitivity and click sounds. Camera and start with Windows are tucked under "Camera and startup". The welcome is one line and four gestures.
 - The glow around the cursor is always on.
 - Fixed: closing your hand into a fist could still click or press the mouse button when the hand tracker reported the pinch late (a fist on its way shut). A pinch that arrives with the fingers already shut, or with the whole hand curling from open, is never a press, and a tap that ends with the hand curled right after being open waits about a tenth of a second (two camera frames when slower) to make sure no fist follows before it clicks. In the sandbox's 10 fps fake-camera test this went from about 1 stray press in 4 runs to none in 12.

@@ -8,16 +8,16 @@ Fingertips are the noisiest landmarks. The cursor follows the palm centre (wrist
 
 ## 2. Two cursor styles
 
-- **Mouse-like (default).** The cursor moves by how much the hand moves, with pointer acceleration: a slow hand moves the cursor at 0.5× (precise), a fast hand at up to 1.7× (far). There is no fixed hand zone, so the hand never has to reach: lower it and raise it somewhere else to reposition, like lifting a mouse. This mode tracks the palm itself, unclamped, so the cursor never stalls because the hand left an invisible box.
-- **Direct.** The hand zone (about 2.1 palm lengths tall, sized by your distance from the camera) maps onto the screen. The zone follows the hand when you push past its edge.
+- **Direct (default, and the only style in the 1.0 app).** The hand zone (about 2.1 palm lengths tall, sized by your distance from the camera) maps onto the screen, so the cursor is always where your hand is. The zone follows the hand when you push past its edge.
+- **Mouse-like (off in 1.0.1).** The cursor moves by how much the hand moves, with pointer acceleration: a slow hand moves the cursor at 0.5×, a fast hand at up to 1.7×. It was the default from 0.5 to 1.0.0. On a real hand it felt worse than 0.3: slow moves were halved (laggy), the cursor drifted away from where the hand was, and reaching an edge needed a "lift and reposition" that nobody knew to do. Measured on the recorded showreel, cursor motion matched hand motion with a correlation of 0.67, against 0.97 for direct.
 
 ## 3. Pinch-onset freeze
 
 More filtering does not fix "the click landed next to the button": closing the fingers drags the hand, and a smoother cursor just drags later. Instead:
 
-- The closure speed of the strongest pinch is tracked every frame. Above 2 closure-fractions per second (a relaxed hand curls at about 0.5 per second; a deliberate pinch at 3 to 6) the cursor **freezes**, for up to 320 ms.
+- The closure speed of the strongest pinch is tracked every frame. Above 2 closure-fractions per second (a relaxed hand curls at about 0.5 per second; a deliberate pinch at 3 to 6) the cursor **freezes**, for up to 120 ms (320 ms before 1.0.1, long enough to feel stuck).
 - The click lands at the cursor position from a frame or two *before* the closing was detected.
-- While the fingers are inside the band just below the click threshold, the cursor moves at only 40% of the hand's motion (after PinchLens, ISMAR 2023).
+- In mouse-like mode only, while the fingers are inside the band just below the click threshold, the cursor moves at only 40% of the hand's motion (after PinchLens, ISMAR 2023). In direct mode this left the cursor trailing the hand, so it is off there.
 - In Direct mode the cursor catches back up with the hand over about a quarter second afterwards, instead of jumping.
 
 ## 4. A dead zone that melts with speed

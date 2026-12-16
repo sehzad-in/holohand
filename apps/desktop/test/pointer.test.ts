@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { GestureEngine, defaultEngineOptions } from 'holohand/engine';
 import { MODES, applyMode } from '../src/shared/modes';
+import { coreSettings } from '../src/shared/core';
 import { PeakCounter, calibrate } from '../src/shared/calibrate';
 import { SHORTCUT_BY_ID } from '../src/shared/shortcuts';
 import { Dwell, Pointer, RestGuard, type PointerFrame, type PointerTuning } from '../src/renderer/pointer';
@@ -45,9 +46,32 @@ describe('pinch-onset freeze', () => {
       const o = p.update(frame(660 + i * 33, 0.4, 0.4 + i * 0.005, { closure: 0.2 + i * 0.125 }), tune('direct'));
       maxMove = Math.max(maxMove, Math.hypot(o.x - before.x, o.y - before.y));
     }
-    expect(maxMove).toBeLessThan(0.006);
+    // Direct mode only freezes briefly (no pre-pinch damping): the cursor may dip a little, the click must not.
+    expect(maxMove).toBeLessThan(0.02);
     const at = p.pressPoint(660 + 6 * 33);
     expect(Math.hypot(at.x - before.x, at.y - before.y)).toBeLessThan(0.003);
+  });
+
+  it('precise mode also damps the closing, so the cursor barely moves', () => {
+    const p = new Pointer();
+    for (let i = 0; i < 20; i++) p.update(frame(i * 33, 0.4, 0.4), tune('precise'));
+    const before = { ...p.out };
+    let maxMove = 0;
+    for (let i = 1; i <= 6; i++) {
+      const o = p.update(frame(660 + i * 33, 0.4, 0.4 + i * 0.005, { closure: 0.2 + i * 0.125 }), tune('precise'));
+      maxMove = Math.max(maxMove, Math.hypot(o.x - before.x, o.y - before.y));
+    }
+    expect(maxMove).toBeLessThan(0.006);
+  });
+
+  it('direct mode: a freeze lets go fast and the cursor is back on the hand within ~0.3 s', () => {
+    const p = new Pointer();
+    for (let i = 0; i < 10; i++) p.update(frame(i * 33, 0.5, 0.5), tune('direct'));
+    // Fingers start closing fast (freeze), then the user changes their mind and moves on.
+    for (let i = 1; i <= 3; i++) p.update(frame(330 + i * 33, 0.5 + i * 0.01, 0.5, { closure: 0.2 + i * 0.2 }), tune('direct'));
+    let o = p.out;
+    for (let i = 1; i <= 10; i++) o = p.update(frame(429 + i * 33, 0.53 + i * 0.01, 0.5, { closure: 0.3 }), tune('direct'));
+    expect(Math.abs(o.x - 0.63)).toBeLessThan(0.01);
   });
 
   it('a relaxed hand slowly curling never freezes', () => {
@@ -117,13 +141,19 @@ describe('rest guard', () => {
     expect(g.update(0, 0.95, 0.5)).toBe(false);
     expect(g.armed(100)).toBe(false); // just raised: moves the cursor, doesn't act yet
     expect(g.armed(300)).toBe(true);
-    g.update(400, 0.2, 0.5);
-    expect(g.update(500, 0.2, 0.5)).toBe(false);
-    expect(g.update(580, 0.2, 0.5)).toBe(true);
-    expect(g.update(600, 0.95, 0.5)).toBe(true);
-    expect(g.update(830, 0.95, 0.5)).toBe(false);
+    g.update(400, 0.2, 0.7);
+    expect(g.update(500, 0.2, 0.7)).toBe(false);
+    expect(g.update(580, 0.2, 0.7)).toBe(true);
+    expect(g.update(600, 0.95, 0.7)).toBe(true);
+    expect(g.update(830, 0.95, 0.7)).toBe(false);
     expect(g.armed(900)).toBe(false);
     expect(g.armed(1100)).toBe(true);
+  });
+  it('a raised hand pointing with the palm turned sideways is never resting (1.0.0 froze it)', () => {
+    const g = new RestGuard();
+    g.found(0);
+    for (let t = 0; t <= 1000; t += 33) expect(g.update(t, 0.1, 0.4)).toBe(false);
+    expect(g.armed(1000)).toBe(true);
   });
   it('a hand low in the picture (on the desk) is resting', () => {
     const g = new RestGuard();
@@ -139,9 +169,9 @@ describe('mapper with the rest guard', () => {
   it('a resting hand that pinches never clicks', () => {
     const m = new DesktopMapper(DEFAULT_SETTINGS);
     const acts: InputAction[] = [];
-    acts.push(...m.map([ev('handfound'), ev('move')], 0, palm(0, 0.2)).actions);
-    for (let t = 33; t < 400; t += 33) acts.push(...m.map([ev('move')], t, palm(t, 0.2)).actions);
-    acts.push(...m.map([ev('pinchstart'), ev('pinchend'), ev('pinch'), ev('move')], 400, palm(400, 0.2)).actions);
+    acts.push(...m.map([ev('handfound'), ev('move')], 0, palm(0, 0.2, 0.75)).actions);
+    for (let t = 33; t < 400; t += 33) acts.push(...m.map([ev('move')], t, palm(t, 0.2, 0.75)).actions);
+    acts.push(...m.map([ev('pinchstart'), ev('pinchend'), ev('pinch'), ev('move')], 400, palm(400, 0.2, 0.75)).actions);
     expect(acts.filter((a) => a.t === 'click')).toEqual([]);
   });
   it('the same pinch with the palm facing the camera clicks', () => {
@@ -314,7 +344,7 @@ describe('pinch calibration', () => {
 
 describe('precise mode at the edge of the hand zone', () => {
   it('keeps moving while the hand keeps moving, even where the engine zone pins at its edge', () => {
-    const m = new DesktopMapper(mergeSettings(DEFAULT_SETTINGS, { restGuard: false }));
+    const m = new DesktopMapper(mergeSettings(DEFAULT_SETTINGS, { restGuard: false, pointer: 'precise' }));
     const at = (t: number, x: number): HandSample => ({ ...palm(t), x });
     let last = { x: 0, y: 0 };
     const grab = (a: InputAction[]) => { for (const x of a) if (x.t === 'move') last = x; };
@@ -383,5 +413,31 @@ describe('pinch closure', () => {
     const g = DEFAULT_SETTINGS.gestures;
     expect(pinchClosure([0.2, 0.3, 0.9, 0.1], g)).toBe(0.3);
     expect(pinchClosure([0.2, 0.8, 0.1, 0.1], { ...g, rightClick: false })).toBe(0.2);
+  });
+});
+
+describe('1.0.1: the cursor follows the hand like 0.3', () => {
+  it('the default (and the v1 core) is the direct cursor', () => {
+    expect(DEFAULT_SETTINGS.pointer).toBe('direct');
+    expect(coreSettings(mergeSettings(DEFAULT_SETTINGS, { pointer: 'precise' })).pointer).toBe('direct');
+  });
+  it('on the recorded showreel the cursor stays on the hand: no drift, no long stalls', () => {
+    const fx = JSON.parse(fs.readFileSync(new URL('../../../packages/holohand/test/fixtures/showreel.json', import.meta.url), 'utf8'));
+    const s = coreSettings(DEFAULT_SETTINGS);
+    const engine = new GestureEngine({ ...defaultEngineOptions, ...(engineOptions(s, defaultEngineOptions as never) as object), aspect: fx.aspect });
+    const m = new DesktopMapper(s);
+    let cur = { x: 0.5, y: 0.5 };
+    const off: number[] = [];
+    for (const f of fx.frames as { t: number; hands: { landmarks: never }[] }[]) {
+      const t = 1000 + f.t;
+      const events = engine.update(f.hands, t) as unknown as EngineEvent[];
+      const st = engine.state as unknown as { fingers: number[]; threshold: number };
+      const p = f.hands.length ? palmSample(f.hands[0].landmarks, t, fx.aspect) : null;
+      for (const a of m.map(events, t, p, engine.state.pose === 'fist', pinchClosure(st.fingers, s.gestures), st.threshold).actions) if (a.t === 'move') cur = a;
+      const e = events.filter((x) => x.type === 'move' || x.type === 'drag').pop();
+      if (e && !m.fist.active) off.push(Math.hypot(DesktopMapper.edge(e.x) - cur.x, DesktopMapper.edge(e.y) - cur.y));
+    }
+    const mean = off.reduce((a, b) => a + b, 0) / off.length;
+    expect(mean).toBeLessThan(0.02); // 1.0.0 (precise): ~0.6, the cursor was nowhere near the hand
   });
 });
