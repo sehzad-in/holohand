@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="440" height="84" viewBox="0 0 440 84" role="img" aria-label="Download HoloHand 1.0 for Windows">
+  <defs>
+    <linearGradient id="g" x1="0" x2="1" y1="0" y2="0">
+      <stop offset="0" stop-color="#8ff5e1"/><stop offset=".38" stop-color="#9db2ff"/><stop offset=".72" stop-color="#e59cff"/><stop offset="1" stop-color="#ffc9a3"/>
+    </linearGradient>
+  </defs>
+  <rect x="2" y="2" width="436" height="80" rx="40" fill="url(#g)"/>
+  <g fill="none" stroke="#0b0a12" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" transform="translate(40 22)">
+    <path d="M20 4v24M10 19l10 10 10-10M6 36h28"/>
+  </g>
+  <text x="96" y="40" font-family="Segoe UI, -apple-system, Helvetica, Arial, sans-serif" font-size="25" font-weight="700" fill="#0b0a12">Download for Windows</text>
+  <text x="96" y="62" font-family="Segoe UI, -apple-system, Helvetica, Arial, sans-serif" font-size="15" font-weight="500" fill="#2a2440">HoloHand 1.0 · free · one .exe</text>
+</svg>

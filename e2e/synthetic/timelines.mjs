@@ -150,3 +150,50 @@ timelines.calib = {
     return [{ ...RELAX, y: -2, pinch: step === 0 || step === 7 ? 0 : 1, index: curls[step] }];
   },
 };
+
+/**
+ * Desktop app hero film (tools/desktop-film): point, click, drag, right click, click a menu item, fist scroll, hand away.
+ * 2 s lead-in so tracking and the rest guard are settled before filming starts.
+ */
+timelines.desktopreel = {
+  duration: 17,
+  at: (t0) => {
+    const t = t0 - 2;
+    if (t > 13.4) return [];
+    return [kf(Math.max(0, t), [
+      [0, { ...RELAX, x: 0, y: -2 }],
+      [0.3, { ...RELAX, x: 0, y: -2 }],
+      [1.0, { ...RELAX, x: 3.5, y: -6.5 }],
+      [1.55, { ...RELAX, x: 3.5, y: -6.5 }],
+      [1.85, { ...RELAX, ...PINCH, x: 3.5, y: -6.5 }],
+      [2.15, { ...RELAX, ...PINCH, x: 3.5, y: -6.5 }],
+      [2.3, { ...RELAX, x: 3.5, y: -6.5 }],
+      [2.8, { ...RELAX, x: 4.5, y: -1.0 }],
+      [3.2, { ...RELAX, x: 4.5, y: -1.0 }],
+      [3.5, { ...RELAX, ...PINCH, x: 4.5, y: -1.0 }],
+      [3.75, { ...RELAX, ...PINCH, x: 4.5, y: -1.0 }],
+      [4.9, { ...RELAX, ...PINCH, x: 8.5, y: -4.5 }],
+      [5.1, { ...RELAX, ...PINCH, x: 8.5, y: -4.5 }],
+      [5.4, { ...RELAX, x: 8.5, y: -4.5 }],
+      [6.0, { ...RELAX, x: 2.2, y: 0 }],
+      [6.4, { ...RELAX, x: 2.2, y: 0 }],
+      [6.75, { ...RELAX, ...MID, x: 2.2, y: 0 }],
+      [7.05, { ...RELAX, ...MID, x: 2.2, y: 0 }],
+      [7.35, { ...RELAX, x: 2.2, y: 0 }],
+      [7.9, { ...RELAX, x: 1.8, y: -0.7 }],
+      [8.1, { ...RELAX, x: 1.8, y: -0.7 }],
+      [8.4, { ...RELAX, ...PINCH, x: 1.8, y: -0.7 }],
+      [8.6, { ...RELAX, ...PINCH, x: 1.8, y: -0.7 }],
+      [8.85, { ...RELAX, x: 1.8, y: -0.7 }],
+      [9.5, { ...RELAX, x: -5.3, y: -2.4 }],
+      [9.9, { ...RELAX, x: -5.3, y: -2.4 }],
+      [10.2, { ...FIST, x: -5.3, y: -2.4 }],
+      [10.4, { ...FIST, x: -5.3, y: -2.4 }],
+      [11.3, { ...FIST, x: -5.3, y: 3.6 }],
+      [11.5, { ...FIST, x: -5.3, y: 3.6 }],
+      [12.0, { ...RELAX, x: -5.3, y: 3.6 }],
+      [12.4, { ...RELAX, x: -5.3, y: 2.6 }],
+      [13.4, { ...RELAX, x: -5.3, y: -24 }],
+    ])];
+  },
+};

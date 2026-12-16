@@ -218,3 +218,24 @@ body.intro-on #world, body.intro-on .legend, body.intro-on .scenes { opacity: 0;
 #hands-on[hidden] { display: none; }
 #record[hidden] { display: none; }
 .actions button { white-space: nowrap; }
+
+/* ---------- Desktop app call to action ---------- */
+.get-app { display: inline-flex; align-items: center; gap: 7px; padding: 10px 16px; border-radius: 999px; background: var(--pearl); color: var(--ink); font: 500 13.5px/1 var(--display); letter-spacing: 0.01em; text-decoration: none; white-space: nowrap; box-shadow: 0 0 22px rgba(157, 178, 255, 0.35); transition: transform 0.25s var(--ease), box-shadow 0.25s; }
+.get-app:hover { transform: translateY(-1px); box-shadow: 0 0 30px rgba(229, 156, 255, 0.55); }
+.get-app svg, .app-go svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.app-card { position: relative; display: flex; align-items: center; gap: 16px; margin-top: 34px; max-width: 560px; padding: 14px 14px 14px 14px; border-radius: 20px; text-decoration: none; color: var(--pearl); background: rgba(18, 16, 28, 0.62); border: 1px solid rgba(242, 239, 248, 0.14); backdrop-filter: blur(14px); transition: border-color 0.25s, transform 0.25s var(--ease); isolation: isolate; }
+.app-card::before { content: ''; position: absolute; inset: -1px; z-index: -1; border-radius: inherit; padding: 1px; background: var(--foil); -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude; opacity: 0.55; transition: opacity 0.3s; }
+.app-card:hover { transform: translateY(-1px); }
+.app-card:hover::before { opacity: 1; }
+.app-ico { flex: none; display: grid; place-items: center; width: 46px; height: 46px; border-radius: 13px; background: #12101c; border: 1px solid rgba(242, 239, 248, 0.1); }
+.app-txt { display: grid; gap: 4px; min-width: 0; }
+.app-txt b { font: 500 15px/1.25 var(--display); letter-spacing: -0.01em; }
+.app-txt small { font-size: 13.5px; line-height: 1.45; color: var(--haze); }
+.app-go { flex: none; margin-left: auto; display: inline-flex; align-items: center; gap: 6px; padding: 11px 16px; border-radius: 999px; background: var(--pearl); color: var(--ink); font: 500 13.5px/1 var(--display); }
+.app-card.wide { max-width: none; margin: 0 0 28px; }
+@media (max-width: 640px) {
+  .bar .get-app { display: none; }
+  .app-card { flex-wrap: wrap; align-items: flex-start; }
+  .app-txt { flex: 1 1 calc(100% - 62px); }
+  .app-go { margin-left: 62px; }
+}

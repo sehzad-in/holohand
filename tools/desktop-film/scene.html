@@ -1,0 +1,304 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>HoloHand desktop film</title>
+<style>
+@font-face { font-family: 'Unbounded Variable'; src: url('__FONTS__/unbounded/files/unbounded-latin-wght-normal.woff2') format('woff2-variations'); font-weight: 200 900; }
+@font-face { font-family: 'Hanken Grotesk Variable'; src: url('__FONTS__/hanken-grotesk/files/hanken-grotesk-latin-wght-normal.woff2') format('woff2-variations'); font-weight: 100 900; }
+:root { --ink:#07060c; --pearl:#f2eff8; --haze:#9a94ae; --mint:#8ff5e1; --peri:#9db2ff; --orchid:#e59cff; --peach:#ffc9a3; --display:'Unbounded Variable',sans-serif; --body:'Hanken Grotesk Variable',sans-serif; }
+* { box-sizing: border-box; }
+html, body { margin: 0; width: 1920px; height: 1080px; overflow: hidden; background: var(--ink); color: var(--pearl); font: 400 16px/1.5 var(--body); -webkit-font-smoothing: antialiased; }
+#wall, #wall2 { position: absolute; inset: 0; }
+#wall { background:
+  radial-gradient(60% 70% at 18% 20%, rgba(157,178,255,.28), transparent 60%),
+  radial-gradient(50% 60% at 85% 80%, rgba(229,156,255,.26), transparent 60%),
+  radial-gradient(40% 50% at 60% 40%, rgba(143,245,225,.14), transparent 60%),
+  linear-gradient(160deg, #141024, #07060c 70%); }
+#wall2 { opacity: 0; }
+.win { position: absolute; border-radius: 14px; background: rgba(20,18,32,.82); backdrop-filter: blur(24px); border: 1px solid rgba(255,255,255,.09); box-shadow: 0 30px 80px rgba(0,0,0,.55), 0 0 0 1px rgba(0,0,0,.4); overflow: hidden; }
+.tb { height: 44px; display: flex; align-items: center; padding: 0 16px; gap: 10px; font: 600 14px/1 var(--body); color: var(--haze); border-bottom: 1px solid rgba(255,255,255,.06); }
+.tb .dots { margin-left: auto; display: flex; gap: 18px; color: #6f6a82; font-size: 15px; }
+.tb b { color: var(--pearl); font-weight: 600; }
+#photos { transform-origin: 50% 100%; }
+.side { position: absolute; left: 0; top: 44px; bottom: 0; padding: 14px 10px; border-right: 1px solid rgba(255,255,255,.06); }
+.side .h { font: 600 11px/1 var(--body); letter-spacing: .12em; text-transform: uppercase; color: #6f6a82; padding: 0 12px; position: absolute; }
+.row { position: absolute; left: 10px; right: 10px; height: 40px; border-radius: 9px; display: flex; align-items: center; gap: 10px; padding: 0 12px; font: 500 15px/1 var(--body); color: #cfcadd; }
+.row .n { margin-left: auto; color: #6f6a82; font-size: 13px; }
+.row.hot { background: rgba(143,245,225,.16); color: var(--pearl); box-shadow: inset 0 0 0 1.5px rgba(143,245,225,.7); }
+.row.sel { background: rgba(255,255,255,.06); }
+.grid { position: absolute; }
+.tile { position: absolute; border-radius: 10px; overflow: hidden; box-shadow: inset 0 0 0 1px rgba(255,255,255,.06); }
+.tile.hover { box-shadow: inset 0 0 0 2px rgba(255,255,255,.55); }
+.tile.lift { opacity: .35; }
+#ghost { position: absolute; width: 150px; height: 112px; border-radius: 10px; box-shadow: 0 20px 50px rgba(0,0,0,.6), 0 0 0 2px rgba(143,245,225,.8); display: none; transform: rotate(-4deg); }
+#menu { position: absolute; width: 230px; padding: 6px; border-radius: 12px; background: rgba(28,25,42,.96); border: 1px solid rgba(255,255,255,.1); box-shadow: 0 24px 60px rgba(0,0,0,.6); display: none; transform-origin: 16px 0; }
+#menu div { height: 32px; display: flex; align-items: center; padding: 0 12px; border-radius: 7px; font: 500 14.5px/1 var(--body); color: #dcd8e8; }
+#menu div.on { background: rgba(255,194,122,.2); color: #fff; }
+#menu hr { border: 0; border-top: 1px solid rgba(255,255,255,.08); margin: 5px 4px; }
+#notes .body { position: absolute; left: 0; right: 0; top: 44px; bottom: 0; overflow: hidden; }
+#notes .page { position: absolute; left: 44px; right: 44px; top: 30px; }
+#notes h1 { font: 600 30px/1.2 var(--display); letter-spacing: -.02em; margin: 0 0 6px; }
+#notes .meta { color: #8a849e; font-size: 14px; margin-bottom: 22px; }
+#notes p { margin: 0 0 18px; font-size: 17px; line-height: 1.65; color: #d6d2e2; }
+#notes h2 { font: 600 19px/1.3 var(--display); margin: 28px 0 10px; color: #fff; }
+#notes .fig { height: 170px; border-radius: 12px; margin: 6px 0 22px; }
+#bar { position: absolute; left: 0; right: 0; bottom: 0; height: 66px; background: rgba(14,12,24,.78); backdrop-filter: blur(20px); border-top: 1px solid rgba(255,255,255,.07); }
+.app { position: absolute; top: 9px; width: 48px; height: 48px; margin-left: -24px; border-radius: 12px; display: grid; place-items: center; }
+.app i { width: 32px; height: 32px; border-radius: 9px; display: block; }
+.app.hover { background: rgba(255,255,255,.1); }
+.app.run::after { content: ''; position: absolute; bottom: 1px; left: 50%; width: 16px; height: 3px; margin-left: -8px; border-radius: 2px; background: var(--mint); }
+#clock { position: absolute; right: 26px; top: 14px; text-align: right; font: 500 13px/1.3 var(--body); color: #cfcadd; }
+#tray { position: absolute; right: 120px; top: 19px; width: 28px; height: 28px; }
+#cam { position: absolute; right: 36px; bottom: 96px; width: 304px; height: 228px; border-radius: 16px; overflow: hidden; border: 1px solid rgba(255,255,255,.14); box-shadow: 0 20px 60px rgba(0,0,0,.6); background: #000; }
+#cam img { width: 100%; height: 100%; object-fit: cover; transform: scaleX(-1); filter: saturate(.9) brightness(.95); }
+#cam canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+#cam .lbl { position: absolute; left: 12px; top: 10px; font: 600 11px/1 var(--body); letter-spacing: .1em; text-transform: uppercase; color: rgba(255,255,255,.85); display: flex; gap: 7px; align-items: center; }
+#cam .lbl::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: var(--mint); box-shadow: 0 0 8px var(--mint); }
+#cap { position: absolute; left: 50%; bottom: 98px; transform: translateX(-50%); padding: 14px 26px 14px 18px; border-radius: 999px; background: rgba(10,9,18,.86); border: 1px solid rgba(255,255,255,.12); box-shadow: 0 16px 50px rgba(0,0,0,.5); display: flex; align-items: center; gap: 14px; font: 500 22px/1 var(--display); letter-spacing: -.01em; white-space: nowrap; }
+#cap .chip { width: 30px; height: 30px; border-radius: 50%; box-shadow: 0 0 18px currentColor; border: 2.5px solid currentColor; }
+#cap small { font: 500 17px/1 var(--body); color: var(--haze); letter-spacing: 0; }
+#halo { position: absolute; inset: 0; pointer-events: none; }
+#end { position: absolute; inset: 0; display: grid; place-items: center; opacity: 0; background: radial-gradient(60% 60% at 50% 45%, rgba(20,16,36,.94), rgba(7,6,12,.98)); }
+#end .in { text-align: center; }
+#end img { height: 96px; }
+#end h1 { font: 600 64px/1.1 var(--display); letter-spacing: -.03em; margin: 34px 0 14px; }
+#end p { font: 400 26px/1.4 var(--body); color: #bdb7cf; margin: 0; }
+#end .url { margin-top: 30px; display: inline-block; padding: 14px 26px; border-radius: 999px; font: 600 22px/1 var(--body); color: #0b0a12; background: linear-gradient(100deg, var(--mint), var(--peri), var(--orchid), var(--peach)); }
+</style></head>
+<body>
+<div id="wall"></div><div id="wall2"></div>
+<div class="win" id="notes"><div class="tb"><b>Notes</b> · Reading list<span class="dots">–&nbsp;&nbsp;▢&nbsp;&nbsp;✕</span></div><div class="body"><div class="page" id="page"></div></div></div>
+<div class="win" id="photos"><div class="tb"><b>Photos</b> · Library<span class="dots">–&nbsp;&nbsp;▢&nbsp;&nbsp;✕</span></div><div class="side" id="side"></div><div class="grid" id="grid"></div></div>
+<div id="ghost"></div>
+<div id="menu"><div id="mi">Set as wallpaper</div><div>Open</div><div>Copy</div><hr><div>Share</div><div>Delete</div></div>
+<div id="bar"><div id="apps"></div><img id="tray" src="__ROOT__/brand/logo/mark.svg"><div id="clock">09:41<br>Tue 16 Dec</div></div>
+<div id="cam"><img id="camimg"><canvas id="skel" width="608" height="456"></canvas><div class="lbl">HoloHand · on</div></div>
+<div id="cap"><span class="chip"></span><span id="captxt"></span></div>
+<canvas id="halo" width="1920" height="1080"></canvas>
+<div id="end"><div class="in"><img src="__ROOT__/brand/logo/lockup.svg"><h1>Your hand is the mouse.</h1><p>HoloHand 1.0 for Windows. Free, open source, 100% on your computer.</p><div class="url">github.com/sehzad-in/holohand</div></div></div>
+<script>
+const W = 1920, H = 1080;
+const PHOTOS = [
+  'linear-gradient(180deg,#ff9a6b 0%,#ff5e7e 38%,#5b2a86 70%,#1b1036 100%)',
+  'linear-gradient(180deg,#0f2b4a,#1f6f8b 50%,#9fe3d6 75%,#f2d7a7)',
+  'radial-gradient(80% 60% at 50% 110%,#7bffb0,transparent 60%),linear-gradient(180deg,#05101f,#103a3a 60%,#2fbf8f)',
+  'linear-gradient(180deg,#f7d9a8,#e9a66b 45%,#b0623c 70%,#5a2b1d)',
+  'linear-gradient(180deg,#9db2ff,#c8b6ff 40%,#f5c3e6 65%,#ffe8d6)',
+  'linear-gradient(170deg,#0b1d13,#1f4d2b 45%,#5e8c3a 75%,#c9d96b)',
+  'radial-gradient(60% 50% at 30% 30%,#ffe9a3,transparent 60%),linear-gradient(180deg,#3a6ea5,#89c2d9 55%,#e8f1f2)',
+  'linear-gradient(180deg,#1a0b2e,#5b1d6e 40%,#e85d75 70%,#ffb26b)',
+  'linear-gradient(180deg,#e0f4ff,#9ccfe8 45%,#3d7ea6 70%,#123a5a)',
+  'linear-gradient(180deg,#2b1a12,#7a3e1d 45%,#d9893b 70%,#ffd38a)',
+  'radial-gradient(70% 50% at 70% 20%,#fff2c2,transparent 55%),linear-gradient(180deg,#5ab0d6,#2c6e91 60%,#0d2a3b)',
+  'linear-gradient(180deg,#12091f,#2b1950 50%,#8ff5e1)',
+];
+const TEXT = [
+  ['h1', 'Why I stopped reaching for the mouse'],
+  ['meta', '6 min read · saved yesterday'],
+  ['p', 'For a week I used my laptop with one hand in the air. The webcam watched it, and the cursor followed. A pinch was a click. A fist was the scroll wheel.'],
+  ['fig', 'linear-gradient(120deg,#8ff5e1,#9db2ff 40%,#e59cff 70%,#ffc9a3)'],
+  ['p', 'The first hour felt like a magic trick. The second felt normal. By the third day I was reading long articles from across the room, scrolling with a closed hand and clicking links with a tap of two fingers.'],
+  ['h2', 'What surprised me'],
+  ['p', 'Resting my hand did nothing at all. That sounds small, but it is the whole point: a tool that only acts when you mean it fades into the background.'],
+  ['p', 'Nothing left the laptop. No account, no cloud, no recording. The camera picture is read and thrown away, frame by frame.'],
+  ['h2', 'Where it shines'],
+  ['p', 'Cooking with messy hands. Presenting from the back of a room. Reading in bed with the laptop at the foot of it. Anywhere the mouse is a stretch away.'],
+  ['p', 'And when I wanted it gone, one shortcut paused everything.'],
+];
+const S = window.SCENE; // { frames, pts, camFiles }
+const $ = (id) => document.getElementById(id);
+const px = (p) => ({ x: p.x * W, y: p.y * H });
+
+// ---------- layout, anchored on where the real gestures landed ----------
+const L = {};
+{
+  const dock = px(S.pts.click1), from = px(S.pts.dragFrom), to = px(S.pts.dragTo), rc = px(S.pts.rclick), fist = px(S.pts.fist);
+  // Photos window: spans from left of the sidebar target to right of the right-click photo.
+  const win = { x: Math.min(to.x - 110, 130), y: Math.min(rc.y - 70, 40), r: Math.max(rc.x + 160, from.x + 300, 1120) };
+  win.w = win.r - win.x; win.h = Math.max(to.y + 160, from.y + 220) - win.y;
+  Object.assign($('photos').style, { left: win.x + 'px', top: win.y + 'px', width: win.w + 'px', height: win.h + 'px' });
+  const sideW = Math.max(200, to.x - win.x + 90);
+  $('side').style.width = sideW + 'px';
+  const rows = [['Library', 1284], ['Recents', 36], ['Favourites', 12], ['Trips', 214], ['Screenshots', 87]];
+  const favTop = to.y - win.y - 20; // Favourites row centred on the drop point
+  let side = `<div class="h" style="top:${favTop - 2 * 46 - 28 - 44}px">Albums</div>`;
+  rows.forEach(([n, c], i) => { side += `<div class="row${i === 0 ? ' sel' : ''}" id="row${i}" style="top:${favTop + (i - 2) * 46 - 44}px"><span>${n}</span><span class="n" id="n${i}">${c}</span></div>`; });
+  $('side').innerHTML = side;
+  // Photo grid. Tile width is chosen so the right-clicked photo is hit near its middle, not in a gap.
+  const g = { x: sideW + 16, y: 44 + 14, tw: 0, th: 132, gap: 10 };
+  const rel = rc.x - (win.x + g.x), c0 = Math.max(0, Math.floor(rel / (180 + g.gap)));
+  g.tw = (rel - c0 * g.gap) / (c0 + 0.5);
+  const cols = Math.max(c0 + 1, Math.floor((win.w - g.x - 16 + g.gap) / (g.tw + g.gap)));
+  win.w = g.x + cols * g.tw + (cols - 1) * g.gap + 16;
+  $('photos').style.width = win.w + 'px';
+  const nrows = Math.ceil((win.h - g.y) / (g.th + g.gap));
+  const grid = $('grid');
+  let k = 0;
+  L.tiles = [];
+  for (let r = 0; r < nrows; r++) for (let c = 0; c < cols; c++) {
+    const el = document.createElement('div');
+    el.className = 'tile';
+    const t = { x: win.x + g.x + c * (g.tw + g.gap), y: win.y + g.y + r * (g.th + g.gap), w: g.tw, h: g.th, bg: PHOTOS[k++ % PHOTOS.length], el };
+    Object.assign(el.style, { left: t.x - win.x + 'px', top: t.y - win.y + 'px', width: t.w + 'px', height: t.h + 'px', background: t.bg });
+    grid.appendChild(el);
+    L.tiles.push(t);
+  }
+  L.win = win;
+  L.tileAt = (p) => L.tiles.find((t) => p.x >= t.x && p.x <= t.x + t.w && p.y >= t.y && p.y <= t.y + t.h && t.y + t.h <= win.y + win.h);
+  // Taskbar: the Photos icon sits exactly where the first click landed.
+  const barH = Math.max(66, Math.round(H - dock.y + 33));
+  $('bar').style.height = barH + 'px';
+  $('clock').style.top = barH / 2 - 17 + 'px'; $('tray').style.top = barH / 2 - 14 + 'px';
+  const icons = ['linear-gradient(135deg,#9db2ff,#5b6cff)', 'linear-gradient(135deg,#ffd38a,#ff8a5b)', PHOTOS[0], 'linear-gradient(135deg,#8ff5e1,#2fbf8f)', 'linear-gradient(135deg,#e59cff,#9b5bff)', 'linear-gradient(135deg,#cfd6e6,#7d879c)'];
+  L.apps = icons.map((bg, i) => {
+    const el = document.createElement('div');
+    el.className = 'app' + (i === 3 ? ' run' : '');
+    el.style.left = dock.x + (i - 2) * 60 + 'px';
+    el.style.top = dock.y - (H - barH) - 24 + 'px';
+    el.innerHTML = `<i style="background:${bg}"></i>`;
+    $('apps').appendChild(el);
+    return { el, x: dock.x + (i - 2) * 60, y: dock.y };
+  });
+  // Notes window holds the fist.
+  const nw = { x: Math.min(fist.x - 420, 1200), y: 50, w: 0, h: 0 };
+  nw.w = Math.min(W - 40, fist.x + 160) - nw.x; nw.h = 640;
+  Object.assign($('notes').style, { left: nw.x + 'px', top: nw.y + 'px', width: nw.w + 'px', height: nw.h + 'px' });
+  $('page').innerHTML = TEXT.map(([k, v]) => k === 'fig' ? `<div class="fig" style="background:${v}"></div>` : k === 'meta' ? `<div class="meta">${v}</div>` : `<${k}>${v}</${k}>`).join('');
+  L.photoBg = L.tileAt(rc)?.bg;
+  L.fromTile = L.tileAt(from);
+  $('ghost').style.background = L.fromTile?.bg || PHOTOS[0];
+  $('wall2').style.background = L.photoBg || PHOTOS[0];
+  L.menu = { x: rc.x - 16, y: rc.y + 4 };
+  Object.assign($('menu').style, { left: L.menu.x + 'px', top: L.menu.y + 'px' });
+}
+window.CHECK = () => {
+  const r = (el) => el.getBoundingClientRect();
+  const hit = (el, p) => { const b = r(el); const q = px(p); return q.x >= b.left && q.x <= b.right && q.y >= b.top && q.y <= b.bottom; };
+  $('menu').style.display = 'block';
+  const out = { dock: hit(L.apps[2].el, S.pts.click1), from: !!L.fromTile, to: hit($('row2'), S.pts.dragTo), rclick: !!L.tileAt(px(S.pts.rclick)), menu: hit($('mi'), S.pts.menuClick), fist: hit($('notes'), S.pts.fist) };
+  $('menu').style.display = 'none';
+  return out;
+};
+
+// ---------- per-frame state from the event log ----------
+const F = S.frames;
+const ev = []; // [frame, kind, x, y]
+F.forEach((f, i) => { for (const a of f.actions) if (a.t !== 'move') ev.push([i, a.t + (a.b ? ':' + a.b : ''), f.x, f.y, a]); });
+const firstAt = (kind, n = 0) => { const e = ev.filter((e) => e[1] === kind); return e[n] ? e[n][0] : Infinity; };
+const T = {
+  open: firstAt('click:left', 0),
+  down: firstAt('down:left'),
+  up: firstAt('up:left'),
+  rclick: firstAt('click:right'),
+  set: firstAt('click:left', 1),
+};
+const scrollAt = new Float64Array(F.length);
+{ let s = 0; F.forEach((f, i) => { for (const a of f.actions) if (a.t === 'scroll') s += a.dy; scrollAt[i] = s; }); }
+const ripples = [];
+F.forEach((f, i) => { for (const c of f.cues) if (['click', 'right-click', 'drag'].includes(c)) ripples.push({ i, x: f.x, y: f.y, color: c === 'right-click' ? '#ffc27a' : '#8ff5e1' }); });
+const CAPS = S.caps;
+const ease = (k) => (k <= 0 ? 0 : k >= 1 ? 1 : 1 - Math.pow(1 - k, 3));
+const FPS = 60;
+
+const hx = $('halo').getContext('2d');
+const sk = $('skel').getContext('2d');
+const BONES = [[0,1],[1,2],[2,3],[3,4],[0,5],[5,6],[6,7],[7,8],[5,9],[9,10],[10,11],[11,12],[9,13],[13,14],[14,15],[15,16],[13,17],[17,18],[18,19],[19,20],[0,17]];
+let alpha = 0;
+
+window.render = async (i) => {
+  const f = F[i];
+  const since = (j) => (i - j) / FPS;
+  // Photos window opens on the first click.
+  const po = ease(since(T.open) / 0.35);
+  Object.assign($('photos').style, { opacity: po, transform: `translateY(${(1 - po) * 40}px) scale(${0.94 + 0.06 * po})`, display: i >= T.open ? 'block' : 'none' });
+  L.apps[2].el.classList.toggle('run', i >= T.open);
+  // Hover feedback.
+  const c = { x: f.x * W, y: f.y * H };
+  for (const a of L.apps) a.el.classList.toggle('hover', f.visible && Math.abs(c.x - a.x) < 26 && Math.abs(c.y - a.y) < 30);
+  const dragging = i >= T.down && i < T.up;
+  const over = i >= T.open && f.visible && !dragging ? L.tileAt(c) : null;
+  for (const t of L.tiles) { t.el.classList.toggle('hover', t === over); t.el.classList.toggle('lift', dragging && t === L.fromTile); }
+  // Drag ghost and drop.
+  const g = $('ghost');
+  g.style.display = dragging ? 'block' : 'none';
+  if (dragging) { g.style.left = c.x - 60 + 'px'; g.style.top = c.y - 50 + 'px'; }
+  const row = $('row2'), rb = row.getBoundingClientRect();
+  const overFav = dragging && c.x >= rb.left && c.x <= rb.right && c.y >= rb.top && c.y <= rb.bottom;
+  const dropped = i >= T.up && since(T.up) < 1.2;
+  row.classList.toggle('hot', overFav || dropped);
+  $('n2').textContent = i >= T.up ? '13' : '12';
+  // Context menu.
+  const m = $('menu');
+  const mOpen = i >= T.rclick && i < T.set + 9;
+  m.style.display = mOpen ? 'block' : 'none';
+  if (mOpen) { const k = ease(since(T.rclick) / 0.18); m.style.opacity = k; m.style.transform = `scale(${0.96 + 0.04 * k})`; }
+  const mi = $('mi'), mb = mi.getBoundingClientRect();
+  mi.classList.toggle('on', mOpen && c.x >= mb.left && c.x <= mb.right && c.y >= mb.top && c.y <= mb.bottom);
+  // Wallpaper crossfade.
+  $('wall2').style.opacity = ease(since(T.set) / 0.8);
+  // Notes scroll: the page follows the fist.
+  $('page').style.transform = `translateY(${Math.max(-540, Math.min(0, scrollAt[i] * 0.45))}px)`;
+  // Captions.
+  const t = i / FPS;
+  const cap = CAPS.find((k) => t >= k[0] && t < k[1]);
+  const capEl = $('cap');
+  if (cap) {
+    const k = Math.min(ease((t - cap[0]) / 0.25), ease((cap[1] - t) / 0.25));
+    capEl.style.opacity = k;
+    capEl.style.transform = `translateX(-50%) translateY(${(1 - k) * 10}px)`;
+    if ($('captxt').dataset.k !== cap[2]) { $('captxt').dataset.k = cap[2]; $('captxt').innerHTML = cap[2] + (cap[4] ? ` <small>${cap[4]}</small>` : ''); capEl.querySelector('.chip').style.color = cap[3]; }
+  } else capEl.style.opacity = 0;
+  // End card.
+  $('end').style.opacity = ease((t - S.endAt) / 0.6);
+  // Camera preview + skeleton.
+  const img = $('camimg');
+  const src = S.camFiles[f.cam];
+  if (img.dataset.src !== src) { img.dataset.src = src; img.src = src; await img.decode().catch(() => {}); }
+  sk.clearRect(0, 0, 608, 456);
+  if (f.landmarks) {
+    const P = f.landmarks.map((p) => [(1 - p.x) * 608, p.y * 456]);
+    sk.strokeStyle = 'rgba(143,245,225,.9)'; sk.lineWidth = 3; sk.shadowColor = '#8ff5e1'; sk.shadowBlur = 8;
+    sk.beginPath(); for (const [a, b] of BONES) { sk.moveTo(...P[a]); sk.lineTo(...P[b]); } sk.stroke();
+    sk.fillStyle = '#fff'; for (const p of P) { sk.beginPath(); sk.arc(p[0], p[1], 3.2, 0, Math.PI * 2); sk.fill(); }
+    sk.shadowBlur = 0;
+  }
+  drawHalo(i, f);
+};
+
+// Same drawing as apps/desktop/src/renderer/overlay.ts drawHalo().
+const BRAND = '#8ff5e1', FC = { index: BRAND, middle: '#ffc27a', pinky: '#ff8fd8' };
+function drawHalo(i, f) {
+  const dt = 1000 / FPS, now = i * dt;
+  alpha += ((f.visible ? 1 : 0) - alpha) * (1 - Math.exp(-dt / 70));
+  if (i === 0) alpha = f.visible ? 1 : 0;
+  hx.clearRect(0, 0, W, H);
+  for (const r of ripples) {
+    const k = (i - r.i) / FPS / 0.45;
+    if (k < 0 || k >= 1) continue;
+    hx.beginPath(); hx.arc(r.x * W, r.y * H, 16 + k * 40, 0, Math.PI * 2);
+    hx.strokeStyle = r.color; hx.shadowColor = r.color; hx.shadowBlur = 16; hx.globalAlpha = (1 - k) * 0.95; hx.lineWidth = 3; hx.stroke();
+  }
+  hx.shadowBlur = 0;
+  if (alpha < 0.02) { hx.globalAlpha = 1; return; }
+  const x = f.x * W, y = f.y * H;
+  const fingers = f.fingers;
+  const names = ['index', 'middle', 'ring', 'pinky'];
+  let fi = 0; for (const j of [1, 3]) if (fingers[j] > fingers[fi]) fi = j;
+  const prog = Math.min(1, fingers[fi] / f.thr);
+  const col = prog > 0.3 ? FC[names[fi]] || BRAND : BRAND;
+  const R = f.dragging ? 17 : 24 - prog * 8;
+  hx.globalAlpha = alpha;
+  hx.beginPath(); hx.arc(x, y, R, 0, Math.PI * 2); hx.strokeStyle = 'rgba(10,8,18,.6)'; hx.lineWidth = 5.5; hx.stroke();
+  hx.shadowColor = col;
+  for (const blur of [18, 6]) { hx.shadowBlur = blur; hx.beginPath(); hx.arc(x, y, R, 0, Math.PI * 2); hx.strokeStyle = col; hx.lineWidth = 2.2; hx.stroke(); }
+  const spin = (now / 6000) * Math.PI * 2;
+  hx.shadowBlur = 8; hx.setLineDash([5, 7]); hx.lineDashOffset = -spin * 10; hx.globalAlpha = alpha * 0.55;
+  hx.beginPath(); hx.arc(x, y, R + 7, 0, Math.PI * 2); hx.lineWidth = 1.4; hx.stroke(); hx.setLineDash([]);
+  hx.globalAlpha = alpha; hx.shadowBlur = 10; hx.beginPath(); hx.arc(x, y, 2.6, 0, Math.PI * 2); hx.fillStyle = col; hx.fill();
+  if (prog > 0.05) { hx.beginPath(); hx.arc(x, y, R, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * prog); hx.strokeStyle = '#fff'; hx.shadowBlur = 14; hx.lineWidth = 3.2; hx.lineCap = 'round'; hx.stroke(); }
+  if (f.scrolling) {
+    hx.fillStyle = col;
+    for (const d of [-1, 1]) { hx.beginPath(); hx.moveTo(x - 6, y + d * (R + 8)); hx.lineTo(x + 6, y + d * (R + 8)); hx.lineTo(x, y + d * (R + 15)); hx.fill(); }
+  }
+  hx.shadowBlur = 0; hx.globalAlpha = 1;
+}
+window.ready = true;
+</script></body></html>
