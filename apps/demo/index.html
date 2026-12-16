@@ -3,10 +3,10 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>HoloHand: control any webpage with your hands</title>
-  <meta name="description" content="Turn your webcam into a touchscreen in the air. Pinch to click, swipe, scroll and zoom on any website. Runs 100% on-device in your browser." />
-  <meta property="og:title" content="HoloHand: control any webpage with your hands" />
-  <meta property="og:description" content="Pinch to click. Open palm: scroll. Flick to swipe. One script tag, 100% on-device." />
+  <title>HoloHand: use your computer with your hand</title>
+  <meta name="description" content="HoloHand turns your webcam into a mouse. Point to move, pinch to click, make a fist to scroll. Free Windows app, plus a web demo. 100% on-device." />
+  <meta property="og:title" content="HoloHand: use your computer with your hand" />
+  <meta property="og:description" content="Point to move, pinch to click, fist to scroll. Free for Windows, open source, 100% on-device." />
   <meta property="og:image" content="%BASE_URL%og.jpg" />
   <meta property="og:type" content="website" />
   <meta name="twitter:card" content="summary_large_image" />
@@ -44,6 +44,7 @@
     <div class="actions">
       <button id="hands-on" class="ghost" hidden>Turn on hands</button>
       <a class="ghost" href="%BASE_URL%try.html">Try it on any site</a>
+      <a class="get-app" href="https://github.com/sehzad-in/holohand/releases/latest"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 10.5l5 5 5-5M5 20h14" /></svg>Windows app</a>
       <div class="settings">
         <button id="settings" class="ghost icon" aria-expanded="false" aria-controls="settings-panel" aria-label="Settings">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8" /><circle cx="16" cy="7" r="2.2" /><circle cx="10" cy="17" r="2.2" /></svg>
@@ -89,6 +90,11 @@
       <button id="mouse" class="ghost">Use the mouse instead</button>
     </div>
     <p class="fine"><svg class="ico" aria-hidden="true"><use href="#g-lock" /></svg>Video stays in this tab. Nothing is uploaded or recorded.</p>
+    <a class="app-card" href="https://github.com/sehzad-in/holohand/releases/latest">
+      <span class="app-ico" aria-hidden="true"><img src="%BASE_URL%mark.svg" alt="" width="26" height="26" /></span>
+      <span class="app-txt"><b>New: HoloHand 1.0 for Windows</b><small>Your hand moves the real cursor in every app. Pinch to click, fist to scroll. Free, one file.</small></span>
+      <span class="app-go">Download<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 10.5l5 5 5-5M5 20h14" /></svg></span>
+    </a>
   </section>
 
   <main id="world">
