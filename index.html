@@ -3,19 +3,20 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>HoloHand: control any webpage with your hands</title>
-  <meta name="description" content="Turn your webcam into a touchscreen in the air. Pinch to click, swipe, scroll and zoom on any website. Runs 100% on-device in your browser." />
-  <meta property="og:title" content="HoloHand: control any webpage with your hands" />
-  <meta property="og:description" content="Pinch to click. Open palm to scroll. Flick to swipe. One script tag, 100% on-device." />
-  <meta property="og:image" content="/holohand/og.png" />
+  <title>HoloHand: use your computer with your hand</title>
+  <meta name="description" content="HoloHand turns your webcam into a mouse. Point to move, pinch to click, make a fist to scroll. Free Windows app, plus a web demo. 100% on-device." />
+  <meta property="og:title" content="HoloHand: use your computer with your hand" />
+  <meta property="og:description" content="Point to move, pinch to click, fist to scroll. Free for Windows, open source, 100% on-device." />
+  <meta property="og:image" content="/holohand/og.jpg" />
   <meta property="og:type" content="website" />
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="theme-color" content="#07060c" />
+  <link rel="icon" href="/holohand/favicon.ico" sizes="32x32" />
   <link rel="icon" href="/holohand/favicon.svg" type="image/svg+xml" />
-  <link rel="preload" href="/holohand/mediapipe/hand_landmarker.task" as="fetch" crossorigin />
-  <script type="module" crossorigin src="/holohand/assets/main-d9i1F5cK.js"></script>
-  <link rel="modulepreload" crossorigin href="/holohand/assets/src-XZOJmti1.js">
-  <link rel="stylesheet" crossorigin href="/holohand/assets/src-BOz87UJy.css">
+  <link rel="apple-touch-icon" href="/holohand/apple-touch-icon.png" />
+  <script type="module" crossorigin src="/holohand/assets/main-veaAE0B1.js"></script>
+  <link rel="modulepreload" crossorigin href="/holohand/assets/src-D6GNnDF2.js">
+  <link rel="stylesheet" crossorigin href="/holohand/assets/src-C6fu-mVu.css">
 </head>
 <body class="intro-on">
   <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -36,8 +37,7 @@
 
   <header class="bar">
     <a class="mark" href="/holohand/" aria-label="HoloHand home">
-      <svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="12.5" /><circle cx="16" cy="16" r="4.5" class="f" /><path d="M16 1.5v5M16 25.5v5M1.5 16h5M25.5 16h5" /></svg>
-      <span>HoloHand</span>
+      <img src="/holohand/mark.svg" alt="" width="30" height="30" /><span>holohand</span>
     </a>
     <nav class="scenes" aria-label="Scenes">
       <button data-scene="0" aria-current="true"><span class="ix">01</span>Deck</button>
@@ -45,7 +45,42 @@
       <button data-scene="2"><span class="ix">03</span>Feed</button>
     </nav>
     <div class="actions">
+      <button id="hands-on" class="ghost" hidden>Turn on hands</button>
       <a class="ghost" href="/holohand/try.html">Try it on any site</a>
+      <a class="get-app" href="https://github.com/sehzad-in/holohand/releases/latest"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 10.5l5 5 5-5M5 20h14" /></svg>Windows app</a>
+      <div class="settings">
+        <button id="settings" class="ghost icon" aria-expanded="false" aria-controls="settings-panel" aria-label="Settings">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8" /><circle cx="16" cy="7" r="2.2" /><circle cx="10" cy="17" r="2.2" /></svg>
+        </button>
+        <div id="settings-panel" class="settings-panel" role="dialog" aria-label="Settings" hidden>
+          <label class="switch">
+            <span class="sw-txt"><b>Sound effects</b><small>A soft sound for each gesture</small></span>
+            <input type="checkbox" id="sfx-on" role="switch" />
+            <span class="sw" aria-hidden="true"></span>
+          </label>
+          <label class="vol">
+            <span>Volume</span>
+            <input type="range" id="sfx-vol" min="0" max="100" step="1" />
+          </label>
+          <button id="sfx-test" class="ghost small">Play a sample</button>
+          <hr />
+          <label class="vol">
+            <span class="row"><b>Sensitivity</b><output id="sens-v">50</output></span>
+            <input type="range" id="sens" min="0" max="100" step="1" value="50" />
+            <span class="row ends"><small>Deliberate</small><small>Hair-trigger</small></span>
+          </label>
+          <label class="switch">
+            <span class="sw-txt"><b>Light graphics</b><small>Frees your GPU for faster tracking</small></span>
+            <input type="checkbox" id="lite" role="switch" />
+            <span class="sw" aria-hidden="true"></span>
+          </label>
+          <label class="switch">
+            <span class="sw-txt"><b>Tuning panel</b><small>Live finger readings and thresholds</small></span>
+            <input type="checkbox" id="dbg-on" role="switch" />
+            <span class="sw" aria-hidden="true"></span>
+          </label>
+        </div>
+      </div>
       <button id="record" class="rec" aria-pressed="false"><span class="dot"></span><span class="lbl">Record clip</span></button>
     </div>
   </header>
@@ -58,6 +93,11 @@
       <button id="mouse" class="ghost">Use the mouse instead</button>
     </div>
     <p class="fine"><svg class="ico" aria-hidden="true"><use href="#g-lock" /></svg>Video stays in this tab. Nothing is uploaded or recorded.</p>
+    <a class="app-card" href="https://github.com/sehzad-in/holohand/releases/latest">
+      <span class="app-ico" aria-hidden="true"><img src="/holohand/mark.svg" alt="" width="26" height="26" /></span>
+      <span class="app-txt"><b>New: HoloHand 1.0 for Windows</b><small>Your hand moves the real cursor in every app. Pinch to click, fist to scroll. Free, one file.</small></span>
+      <span class="app-go">Download<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 10.5l5 5 5-5M5 20h14" /></svg></span>
+    </a>
   </section>
 
   <main id="world">
@@ -121,12 +161,25 @@
   </main>
 
   <footer class="legend" aria-label="Gestures">
-    <span><svg class="ico" aria-hidden="true"><use href="#g-pinch" /></svg>Pinch to click</span>
-    <span><svg class="ico" aria-hidden="true"><use href="#g-drag" /></svg>Pinch and move to drag</span>
-    <span><svg class="ico" aria-hidden="true"><use href="#g-palm" /></svg>Open palm to scroll</span>
-    <span><svg class="ico" aria-hidden="true"><use href="#g-flick" /></svg>Flick to swipe</span>
-    <span><svg class="ico" aria-hidden="true"><use href="#g-two" /></svg>Two pinches to zoom</span>
+    <span><svg class="ico" aria-hidden="true"><use href="#g-pinch" /></svg>Index pinch: click</span>
+    <span><svg class="ico" aria-hidden="true"><use href="#g-drag" /></svg>Hold and move: drag</span>
+    <span><svg class="ico" aria-hidden="true"><use href="#g-palm" /></svg>Open palm: scroll</span>
+    <span><svg class="ico" aria-hidden="true"><use href="#g-flick" /></svg>Flick: swipe</span>
+    <span><svg class="ico" aria-hidden="true"><use href="#g-two" /></svg>Pinky pinch, raise: zoom</span>
+    <span><svg class="ico" aria-hidden="true"><use href="#g-pinch" /></svg>Middle pinch: right-click</span>
   </footer>
+
+  <aside id="tuning" class="tuning" aria-label="Tuning panel" hidden>
+    <p class="dbg-h"><b>Tuning</b><span id="dbg-fps">–</span></p>
+    <div class="bars">
+      <span>Index</span><i class="meter"><em id="dbg-i"></em><s class="thr"></s></i><output id="dbg-iv">0</output>
+      <span>Middle</span><i class="meter"><em id="dbg-m"></em><s class="thr"></s></i><output id="dbg-mv">0</output>
+      <span>Pinky</span><i class="meter"><em id="dbg-p"></em><s class="thr"></s></i><output id="dbg-pv">0</output>
+    </div>
+    <p class="dbg-row"><span>Pose</span><b id="dbg-pose">–</b></p>
+    <p class="dbg-row"><span>Last gesture</span><b id="dbg-last">–</b></p>
+    <p class="dbg-note">A pinch fires when its bar crosses the line.</p>
+  </aside>
 
   <div id="rec-hud" class="rec-hud" hidden>
     <label><input type="checkbox" id="rec-badge" checked /> Made with HoloHand badge</label>
